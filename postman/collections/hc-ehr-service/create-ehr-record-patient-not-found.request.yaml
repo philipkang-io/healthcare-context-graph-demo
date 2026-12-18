@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'create ehr record (unknown patient -> 404)'
+method: POST
+url: '{{baseUrl}}/api/v2/ehr/:patient_id/records'
+order: 5000
+pathVariables:
+  - key: patient_id
+    value: pat-9999
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "type": "visit-note",
+      "note": "Follow-up visit; patient reports no issues."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+      pm.test('error is patient_not_found', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('patient_not_found');
+        pm.expect(body.message).to.be.a('string');
+      });

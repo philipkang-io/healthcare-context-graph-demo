@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'list notifications'
+method: GET
+url: '{{baseUrl}}/api/v2/notifications?patient_id=pat-1001'
+order: 3000
+queryParams:
+  - key: patient_id
+    value: pat-1001
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('body has a notifications array', () => {
+        const body = pm.response.json();
+        pm.expect(body).to.be.an('object');
+        pm.expect(body.notifications).to.be.an('array');
+      });
+      pm.test('every notification matches the contract shape', () => {
+        const body = pm.response.json();
+        body.notifications.forEach((n) => {
+          pm.expect(n.notification_id).to.be.a('string');
+          pm.expect(n.patient_id).to.eql('pat-1001');
+          pm.expect(n.channel).to.be.a('string');
+          pm.expect(n.subject).to.be.a('string');
+          pm.expect(n.topic).to.be.a('string');
+        });
+      });

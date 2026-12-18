@@ -1,0 +1,158 @@
+openapi: 3.0.3
+info:
+  title: hc-notifications-service
+  version: 1.0.0
+  description: Notifications service for the synthetic healthcare Context Graph demo. Consumes appointment.booked, lab.result.available, invoice.issued and prescription.issued; each handler looks up the patient summary via hc-patients-service and stores a notification. Fictional data only.
+servers:
+  - url: http://hc-notifications-service:3007
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: hc-notifications-service
+  /api/v2/notifications:
+    get:
+      summary: List stored notifications for a patient
+      operationId: listNotifications
+      parameters:
+        - name: patient_id
+          in: query
+          required: true
+          schema:
+            type: string
+          example: pat-1001
+      responses:
+        '200':
+          description: Notifications for the patient
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications]
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+        '400':
+          description: patient_id query parameter missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: missing_patient_id
+                message: Query parameter patient_id is required
+  /api/v2/notifications/preview:
+    post:
+      summary: Preview a notification for a patient
+      operationId: previewNotification
+      description: Looks up the patient summary via hc-patients-service and returns the channel the notification would use.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patient_id, subject]
+              properties:
+                patient_id:
+                  type: string
+                  example: pat-1001
+                subject:
+                  type: string
+                  example: Appointment booked
+      responses:
+        '200':
+          description: Preview of the notification delivery channel
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channel, to_phone, subject]
+                properties:
+                  channel:
+                    type: string
+                    enum: [sms, voice, portal]
+                    example: sms
+                  to_phone:
+                    type: string
+                    example: 555-0101
+                  subject:
+                    type: string
+                    example: Appointment booked
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: patient_id and subject are required
+        '404':
+          description: Unknown patient upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: Patient pat-9999 not found
+        '502':
+          description: Upstream service unreachable or returned 5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: An upstream service is unavailable
+components:
+  schemas:
+    Notification:
+      type: object
+      required: [notification_id, patient_id, channel, subject, topic]
+      properties:
+        notification_id:
+          type: string
+          example: ntf-1
+        patient_id:
+          type: string
+          example: pat-1001
+        channel:
+          type: string
+          enum: [sms, voice, portal]
+          example: sms
+        subject:
+          type: string
+          example: Appointment booked: apt-2001
+        topic:
+          type: string
+          enum: [appointment.booked, lab.result.available, invoice.issued, prescription.issued]
+          example: appointment.booked
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: missing_patient_id
+        message:
+          type: string
+          example: Query parameter patient_id is required

@@ -1,0 +1,11 @@
+$kind: collection
+name: hc-pharmacy-service
+description: >-
+  Runnable contract checks for hc-pharmacy-service (docs/ARCHITECTURE.md).
+  Ordered so the collection run passes on a fresh service start: seed reads and
+  error cases (including allergy_conflict against seed record ehr-6001), then
+  issue a prescription. Seed prescription: rx-4001 (pat-1001).
+variables:
+  - key: baseUrl
+    value: '{{pharmacyBaseUrl}}'
+    description: Base URL of hc-pharmacy-service; resolved from the environment.

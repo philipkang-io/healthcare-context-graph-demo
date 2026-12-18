@@ -1,0 +1,12 @@
+$kind: collection
+name: hc-billing-service
+description: >-
+  Runnable contract checks for hc-billing-service (docs/ARCHITECTURE.md).
+  Ordered so the collection run passes on a fresh service start: seed reads,
+  error cases, then create invoice. Seed invoice: inv-5001 (pat-1001);
+  seed appointment apt-2001 belongs to pat-1001, so pat-1002 + apt-2001 -> 409
+  appointment_patient_mismatch.
+variables:
+  - key: baseUrl
+    value: '{{billingBaseUrl}}'
+    description: Base URL of hc-billing-service; resolved from the environment.

@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'get patient (not found -> 404)'
+method: GET
+url: '{{baseUrl}}/api/v2/patients/:patient_id'
+order: 5000
+pathVariables:
+  - key: patient_id
+    value: pat-9999
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+      pm.test('error is patient_not_found', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('patient_not_found');
+        pm.expect(body.message).to.be.a('string');
+      });

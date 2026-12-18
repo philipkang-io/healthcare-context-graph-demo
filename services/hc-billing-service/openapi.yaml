@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: hc-billing-service
+  version: 1.0.0
+  description: Billing service for the synthetic healthcare Context Graph demo. Fictional data only.
+servers:
+  - url: http://hc-billing-service:3006
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: hc-billing-service
+  /api/v2/invoices:
+    post:
+      summary: Issue an invoice
+      operationId: createInvoice
+      description: Verifies the patient via hc-patients-service (summary) and the appointment via hc-appointments-service before issuing an invoice. Publishes invoice.issued and audit.event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patient_id, appointment_id, amount_cents]
+              properties:
+                patient_id:
+                  type: string
+                  example: pat-1001
+                appointment_id:
+                  type: string
+                  example: apt-2001
+                amount_cents:
+                  type: integer
+                  minimum: 0
+                  example: 15000
+      responses:
+        '201':
+          description: Invoice issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: patient_id, appointment_id and a non-negative integer amount_cents are required
+        '404':
+          description: Unknown patient or appointment upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                patientNotFound:
+                  value:
+                    error: patient_not_found
+                    message: Patient pat-9999 not found
+                appointmentNotFound:
+                  value:
+                    error: appointment_not_found
+                    message: Appointment apt-9999 not found
+        '409':
+          description: Appointment belongs to a different patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: appointment_patient_mismatch
+                message: Appointment apt-2001 belongs to a different patient
+        '502':
+          description: Upstream service unreachable or returned 5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: An upstream service is unavailable
+  /api/v2/invoices/{invoice_id}:
+    get:
+      summary: Get an invoice
+      operationId: getInvoice
+      parameters:
+        - name: invoice_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: inv-5001
+      responses:
+        '200':
+          description: Invoice found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '404':
+          description: Invoice not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: invoice_not_found
+                message: Invoice inv-9999 not found
+components:
+  schemas:
+    Invoice:
+      type: object
+      required: [invoice_id, patient_id, appointment_id, amount_cents, status]
+      properties:
+        invoice_id:
+          type: string
+          example: inv-5001
+        patient_id:
+          type: string
+          example: pat-1001
+        appointment_id:
+          type: string
+          example: apt-2001
+        amount_cents:
+          type: integer
+          minimum: 0
+          example: 15000
+        status:
+          type: string
+          enum: [issued]
+          example: issued
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: invoice_not_found
+        message:
+          type: string
+          example: Invoice inv-9999 not found

@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'create invoice (appointment of different patient -> 409)'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices'
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1002",
+      "appointment_id": "apt-2001",
+      "amount_cents": 15000
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 409', () => pm.response.to.have.status(409));
+      pm.test('error is appointment_patient_mismatch', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('appointment_patient_mismatch');
+        pm.expect(body.message).to.be.a('string');
+      });

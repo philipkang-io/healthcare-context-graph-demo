@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'book appointment'
+method: POST
+url: '{{baseUrl}}/api/v2/appointments'
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1002",
+      "start_time": "2026-03-02T10:30:00Z",
+      "reason": "Routine checkup"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test('booked appointment shape matches contract', () => {
+        const body = pm.response.json();
+        pm.expect(body.appointment_id).to.be.a('string');
+        pm.expect(body.patient_id).to.eql('pat-1002');
+        pm.expect(body.start_time).to.eql('2026-03-02T10:30:00Z');
+        pm.expect(body.reason).to.eql('Routine checkup');
+        pm.expect(body.status).to.eql('booked');
+        pm.collectionVariables.set('bookedAppointmentId', body.appointment_id);
+      });

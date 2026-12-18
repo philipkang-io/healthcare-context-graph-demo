@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'book appointment (inactive patient -> 409)'
+method: POST
+url: '{{baseUrl}}/api/v2/appointments'
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1003",
+      "start_time": "2026-03-02T10:30:00Z",
+      "reason": "Routine checkup"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 409', () => pm.response.to.have.status(409));
+      pm.test('error is patient_inactive', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('patient_inactive');
+        pm.expect(body.message).to.be.a('string');
+      });

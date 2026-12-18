@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'update patient (immutable field -> 400)'
+method: PATCH
+url: '{{baseUrl}}/api/v2/patients/:patient_id'
+order: 12000
+pathVariables:
+  - key: patient_id
+    value: pat-1001
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-9999"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error is invalid_field', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('invalid_field');
+        pm.expect(body.message).to.be.a('string');
+      });

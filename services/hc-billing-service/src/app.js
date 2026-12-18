@@ -1,0 +1,143 @@
+'use strict';
+
+const express = require('express');
+const { createProducer } = require('./kafka');
+const { createPatientsClient } = require('./clients/patientsClient');
+const { createAppointmentsClient } = require('./clients/appointmentsClient');
+
+const SERVICE_NAME = 'hc-billing-service';
+
+function seedInvoices() {
+  const invoices = new Map();
+  invoices.set('inv-5001', {
+    invoice_id: 'inv-5001',
+    patient_id: 'pat-1001',
+    appointment_id: 'apt-2001',
+    amount_cents: 15000,
+    status: 'issued',
+  });
+  return invoices;
+}
+
+function createApp(deps = {}) {
+  const app = express();
+  app.use(express.json());
+
+  const publisher = deps.publisher || createProducer();
+  const patientsClient = deps.patientsClient || createPatientsClient();
+  const appointmentsClient = deps.appointmentsClient || createAppointmentsClient();
+  const invoices = deps.store || seedInvoices();
+
+  let invoiceCounter = 5001;
+  function nextInvoiceId() {
+    invoiceCounter += 1;
+    return `inv-${invoiceCounter}`;
+  }
+
+  function isUpstreamNotFound(err) {
+    return err && err.response && err.response.status === 404;
+  }
+
+  async function publishAudit(resourceType, resourceId, action) {
+    await publisher.send({
+      topic: 'audit.event',
+      messages: [
+        {
+          key: resourceId,
+          value: JSON.stringify({
+            event_id: `evt-${Date.now()}-${resourceId}`,
+            event_type: 'audit.event',
+            occurred_at: new Date().toISOString(),
+            source: SERVICE_NAME,
+            data: {
+              actor: SERVICE_NAME,
+              action,
+              resource_type: resourceType,
+              resource_id: resourceId,
+            },
+          }),
+        },
+      ],
+    });
+  }
+
+  app.get('/health', (req, res) => {
+    res.status(200).json({ status: 'ok', service: SERVICE_NAME });
+  });
+
+  app.post('/api/v2/invoices', async (req, res) => {
+    const { patient_id: patientId, appointment_id: appointmentId, amount_cents: amountCents } = req.body || {};
+    if (!patientId || !appointmentId || !Number.isInteger(amountCents) || amountCents < 0) {
+      return res.status(400).json({ error: 'validation_error', message: 'patient_id, appointment_id and a non-negative integer amount_cents are required' });
+    }
+
+    try {
+      await patientsClient.getPatientSummary(patientId);
+    } catch (err) {
+      if (isUpstreamNotFound(err)) {
+        return res.status(404).json({ error: 'patient_not_found', message: `Patient ${patientId} not found` });
+      }
+      return res.status(502).json({ error: 'upstream_unavailable', message: 'An upstream service is unavailable' });
+    }
+
+    let appointment;
+    try {
+      const response = await appointmentsClient.getAppointment(appointmentId);
+      appointment = response.data;
+    } catch (err) {
+      if (isUpstreamNotFound(err)) {
+        return res.status(404).json({ error: 'appointment_not_found', message: `Appointment ${appointmentId} not found` });
+      }
+      return res.status(502).json({ error: 'upstream_unavailable', message: 'An upstream service is unavailable' });
+    }
+
+    if (appointment.patient_id !== patientId) {
+      return res.status(409).json({ error: 'appointment_patient_mismatch', message: `Appointment ${appointmentId} belongs to a different patient` });
+    }
+
+    const invoice = {
+      invoice_id: nextInvoiceId(),
+      patient_id: patientId,
+      appointment_id: appointmentId,
+      amount_cents: amountCents,
+      status: 'issued',
+    };
+    invoices.set(invoice.invoice_id, invoice);
+
+    await publisher.send({
+      topic: 'invoice.issued',
+      messages: [
+        {
+          key: invoice.invoice_id,
+          value: JSON.stringify({
+            event_id: `evt-${Date.now()}-${invoice.invoice_id}`,
+            event_type: 'invoice.issued',
+            occurred_at: new Date().toISOString(),
+            source: SERVICE_NAME,
+            data: {
+              invoice_id: invoice.invoice_id,
+              patient_id: invoice.patient_id,
+              appointment_id: invoice.appointment_id,
+              amount_cents: invoice.amount_cents,
+              status: invoice.status,
+            },
+          }),
+        },
+      ],
+    });
+    await publishAudit('invoice', invoice.invoice_id, 'create');
+    return res.status(201).json(invoice);
+  });
+
+  app.get('/api/v2/invoices/:invoice_id', (req, res) => {
+    const invoice = invoices.get(req.params.invoice_id);
+    if (!invoice) {
+      return res.status(404).json({ error: 'invoice_not_found', message: `Invoice ${req.params.invoice_id} not found` });
+    }
+    return res.status(200).json(invoice);
+  });
+
+  return app;
+}
+
+module.exports = { createApp };

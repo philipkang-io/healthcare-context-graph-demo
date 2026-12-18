@@ -1,0 +1,11 @@
+$kind: collection
+name: hc-patients-service
+description: >-
+  Runnable contract checks for hc-patients-service (docs/ARCHITECTURE.md).
+  Ordered so the collection run passes on a fresh service start: health and
+  seed reads first, then create, then a patch and its 400/404 cases.
+  Seed patients: pat-1001 (active), pat-1002 (active), pat-1003 (inactive).
+variables:
+  - key: baseUrl
+    value: '{{patientsBaseUrl}}'
+    description: Base URL of hc-patients-service; resolved from the environment.

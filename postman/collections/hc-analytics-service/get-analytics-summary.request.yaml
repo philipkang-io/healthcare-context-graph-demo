@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'get analytics summary'
+method: GET
+url: '{{baseUrl}}/api/v2/analytics/summary'
+order: 2000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('summary counters match contract shape', () => {
+        const body = pm.response.json();
+        pm.expect(body.patients_created).to.be.a('number');
+        pm.expect(body.patients_updated).to.be.a('number');
+        pm.expect(body.audit_events).to.be.a('number');
+      });

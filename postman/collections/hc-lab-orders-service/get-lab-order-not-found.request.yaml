@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'get lab order (not found -> 404)'
+method: GET
+url: '{{baseUrl}}/api/v2/lab-orders/:order_id'
+order: 3000
+pathVariables:
+  - key: order_id
+    value: lab-9999
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+      pm.test('error is lab_order_not_found', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('lab_order_not_found');
+        pm.expect(body.message).to.be.a('string');
+      });

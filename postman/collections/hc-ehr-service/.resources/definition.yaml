@@ -1,0 +1,10 @@
+$kind: collection
+name: hc-ehr-service
+description: >-
+  Runnable contract checks for hc-ehr-service (docs/ARCHITECTURE.md).
+  Ordered so the collection run passes on a fresh service start: seed record
+  reads, error cases, then create. Seed EHR record: ehr-6001 (pat-1001).
+variables:
+  - key: baseUrl
+    value: '{{ehrBaseUrl}}'
+    description: Base URL of hc-ehr-service; resolved from the environment.

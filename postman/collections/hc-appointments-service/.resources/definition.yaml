@@ -1,0 +1,11 @@
+$kind: collection
+name: hc-appointments-service
+description: >-
+  Runnable contract checks for hc-appointments-service (docs/ARCHITECTURE.md).
+  Ordered so the collection run passes on a fresh service start: seed reads,
+  error cases, then book (captures the new appointment id), then cancel, then
+  cancel-again (409 already_cancelled). Seed appointment: apt-2001 (pat-1001).
+variables:
+  - key: baseUrl
+    value: '{{appointmentsBaseUrl}}'
+    description: Base URL of hc-appointments-service; resolved from the environment.

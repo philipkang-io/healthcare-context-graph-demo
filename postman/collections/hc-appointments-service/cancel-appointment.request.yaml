@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'cancel appointment :appointment_id'
+method: POST
+url: '{{baseUrl}}/api/v2/appointments/:appointment_id/cancel'
+order: 7000
+pathVariables:
+  - key: appointment_id
+    value: '{{bookedAppointmentId}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('appointment is cancelled', () => {
+        const body = pm.response.json();
+        pm.expect(body.appointment_id).to.eql(pm.collectionVariables.get('bookedAppointmentId'));
+        pm.expect(body.status).to.eql('cancelled');
+      });

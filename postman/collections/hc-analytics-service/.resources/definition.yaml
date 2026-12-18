@@ -1,0 +1,10 @@
+$kind: collection
+name: hc-analytics-service
+description: >-
+  Runnable contract checks for hc-analytics-service (docs/ARCHITECTURE.md).
+  With KAFKA_ENABLED=false nothing is consumed, so all counters stay 0.
+  Order: health, then summary.
+variables:
+  - key: baseUrl
+    value: '{{analyticsBaseUrl}}'
+    description: Base URL of hc-analytics-service; resolved from the environment.

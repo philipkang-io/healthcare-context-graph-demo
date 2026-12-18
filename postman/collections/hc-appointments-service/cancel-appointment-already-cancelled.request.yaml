@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'cancel appointment (already cancelled -> 409)'
+method: POST
+url: '{{baseUrl}}/api/v2/appointments/:appointment_id/cancel'
+order: 8000
+pathVariables:
+  - key: appointment_id
+    value: '{{bookedAppointmentId}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 409', () => pm.response.to.have.status(409));
+      pm.test('error is already_cancelled', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('already_cancelled');
+        pm.expect(body.message).to.be.a('string');
+      });

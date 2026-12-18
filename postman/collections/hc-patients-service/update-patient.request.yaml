@@ -1,0 +1,31 @@
+$kind: http-request
+name: 'update patient :patient_id'
+method: PATCH
+url: '{{baseUrl}}/api/v2/patients/:patient_id'
+order: 10000
+pathVariables:
+  - key: patient_id
+    value: pat-1002
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "contact": { "phone": "555-0102", "preferred_channel": "voice" }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('updated patient reflects patch', () => {
+        const body = pm.response.json();
+        pm.expect(body.patient_id).to.eql('pat-1002');
+        pm.expect(body.first_name).to.eql('Ben');
+        pm.expect(body.last_name).to.eql('Sample');
+        pm.expect(body.status).to.eql('active');
+        pm.expect(body.contact.phone).to.eql('555-0102');
+        pm.expect(body.contact.preferred_channel).to.eql('voice');
+        pm.expect(body.updated_at).to.be.a('string');
+      });
