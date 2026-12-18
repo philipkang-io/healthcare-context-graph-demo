@@ -1,0 +1,11 @@
+{
+  "name": "healthcare-context-graph-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Synthetic healthcare microservices for the Postman Context Graph (Agent Context) demo",
+  "workspaces": ["services/*"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "npm test --workspaces --if-present"
+  }
+}
