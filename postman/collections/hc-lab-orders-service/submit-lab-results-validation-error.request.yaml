@@ -1,0 +1,24 @@
+$kind: http-request
+name: 'submit lab results (invalid body -> 400)'
+method: POST
+url: '{{baseUrl}}/api/v2/lab-orders/:order_id/results'
+order: 6500
+pathVariables:
+  - key: order_id
+    value: lab-3001
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error is validation_error', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('validation_error');
+        pm.expect(body.message).to.be.a('string');
+      });

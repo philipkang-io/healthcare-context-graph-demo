@@ -7,7 +7,7 @@ const APPOINTMENTS_SERVICE_URL = process.env.APPOINTMENTS_SERVICE_URL || 'http:/
 function createAppointmentsClient(http = axios) {
   return {
     getAppointment(appointmentId) {
-      return http.get(`${APPOINTMENTS_SERVICE_URL}/api/v2/appointments/${appointmentId}`);
+      return http.get(`${APPOINTMENTS_SERVICE_URL}/api/v2/appointments/${encodeURIComponent(appointmentId)}`);
     },
   };
 }

@@ -30,11 +30,18 @@ function createProducer(options = {}) {
 
   return {
     async send(message) {
+      const knownTopics = ['prescription.issued', 'audit.event'];
+      if (!knownTopics.includes(message.topic)) {
+        throw new Error(`unknown topic: ${message.topic}`);
+      }
       if (!connectPromise) {
         connectPromise = producer.connect();
       }
       await connectPromise;
-      return producer.send(message);
+      if (message.topic === 'prescription.issued') {
+        return producer.send({ topic: 'prescription.issued', messages: message.messages });
+      }
+      return producer.send({ topic: 'audit.event', messages: message.messages });
     },
   };
 }

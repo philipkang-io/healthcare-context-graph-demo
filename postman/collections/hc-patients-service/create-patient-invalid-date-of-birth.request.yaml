@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'create patient (invalid date_of_birth -> 400)'
+method: POST
+url: '{{baseUrl}}/api/v2/patients'
+order: 8500
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "first_name": "Dana",
+      "last_name": "Testerson",
+      "date_of_birth": "31/12/1990"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error is validation_error', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('validation_error');
+        pm.expect(body.message).to.be.a('string');
+      });

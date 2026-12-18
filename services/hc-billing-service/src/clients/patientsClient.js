@@ -7,7 +7,7 @@ const PATIENTS_SERVICE_URL = process.env.PATIENTS_SERVICE_URL || 'http://hc-pati
 function createPatientsClient(http = axios) {
   return {
     getPatientSummary(patientId) {
-      return http.get(`${PATIENTS_SERVICE_URL}/api/v2/patients/${patientId}/summary`);
+      return http.get(`${PATIENTS_SERVICE_URL}/api/v2/patients/${encodeURIComponent(patientId)}/summary`);
     },
   };
 }

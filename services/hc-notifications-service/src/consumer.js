@@ -19,41 +19,45 @@ function createHandlers(deps) {
 
   async function storeNotification(patientId, topic, subject) {
     const summaryResponse = await patientsClient.getPatientSummary(patientId);
-    const summary = summaryResponse.data;
+    const summary = (summaryResponse && summaryResponse.data) || {};
     counters.notification += 1;
     const notification = {
       notification_id: `ntf-${counters.notification}`,
       patient_id: patientId,
-      channel: summary.preferred_channel,
+      // Fall back safely when the summary lacks channel/phone.
+      channel: typeof summary.preferred_channel === 'string' && summary.preferred_channel
+        ? summary.preferred_channel
+        : 'portal',
       subject,
       topic,
     };
+    notification.to_phone = typeof summary.phone === 'string' ? summary.phone : '';
     store.set(notification.notification_id, notification);
     return notification;
   }
 
   function parseMessage(message) {
     const envelope = JSON.parse(message.value.toString());
-    return envelope.data || {};
+    return (envelope && envelope.data) || {};
+  }
+
+  function handle(topic, subjectOf) {
+    return async ({ message }) => {
+      try {
+        const data = parseMessage(message);
+        await storeNotification(data.patient_id, topic, subjectOf(data));
+      } catch (err) {
+        // Malformed event (or failed summary lookup): log and skip, never throw.
+        console.error(`[${SERVICE_NAME}] skipping malformed ${topic} event: ${err.message}`);
+      }
+    };
   }
 
   return {
-    async 'appointment.booked'({ message }) {
-      const data = parseMessage(message);
-      await storeNotification(data.patient_id, 'appointment.booked', `Appointment booked: ${data.appointment_id}`);
-    },
-    async 'lab.result.available'({ message }) {
-      const data = parseMessage(message);
-      await storeNotification(data.patient_id, 'lab.result.available', `Lab result available: ${data.order_id}`);
-    },
-    async 'invoice.issued'({ message }) {
-      const data = parseMessage(message);
-      await storeNotification(data.patient_id, 'invoice.issued', `Invoice issued: ${data.invoice_id}`);
-    },
-    async 'prescription.issued'({ message }) {
-      const data = parseMessage(message);
-      await storeNotification(data.patient_id, 'prescription.issued', `Prescription issued: ${data.prescription_id}`);
-    },
+    'appointment.booked': handle('appointment.booked', (data) => `Appointment booked: ${data.appointment_id}`),
+    'lab.result.available': handle('lab.result.available', (data) => `Lab result available: ${data.order_id}`),
+    'invoice.issued': handle('invoice.issued', (data) => `Invoice issued: ${data.invoice_id}`),
+    'prescription.issued': handle('prescription.issued', (data) => `Prescription issued: ${data.prescription_id}`),
   };
 }
 

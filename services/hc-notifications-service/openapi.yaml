@@ -70,6 +70,7 @@ paths:
             schema:
               type: object
               required: [patient_id, subject]
+              additionalProperties: false
               properties:
                 patient_id:
                   type: string

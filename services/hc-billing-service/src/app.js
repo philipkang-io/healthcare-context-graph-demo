@@ -7,6 +7,17 @@ const { createAppointmentsClient } = require('./clients/appointmentsClient');
 
 const SERVICE_NAME = 'hc-billing-service';
 
+// Valid identifier shape for path params and body id fields (contract rule).
+const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+function isValidId(value) {
+  return typeof value === 'string' && ID_PATTERN.test(value);
+}
+
+function validationError(res, message) {
+  return res.status(400).json({ error: 'validation_error', message });
+}
+
 function seedInvoices() {
   const invoices = new Map();
   invoices.set('inv-5001', {
@@ -21,7 +32,7 @@ function seedInvoices() {
 
 function createApp(deps = {}) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '32kb' }));
 
   const publisher = deps.publisher || createProducer();
   const patientsClient = deps.patientsClient || createPatientsClient();
@@ -67,8 +78,14 @@ function createApp(deps = {}) {
 
   app.post('/api/v2/invoices', async (req, res) => {
     const { patient_id: patientId, appointment_id: appointmentId, amount_cents: amountCents } = req.body || {};
-    if (!patientId || !appointmentId || !Number.isInteger(amountCents) || amountCents < 0) {
-      return res.status(400).json({ error: 'validation_error', message: 'patient_id, appointment_id and a non-negative integer amount_cents are required' });
+    if (!isValidId(patientId)) {
+      return validationError(res, 'patient_id must be a string matching ^[A-Za-z0-9_-]+$');
+    }
+    if (!isValidId(appointmentId)) {
+      return validationError(res, 'appointment_id must be a string matching ^[A-Za-z0-9_-]+$');
+    }
+    if (!Number.isInteger(amountCents) || amountCents < 0) {
+      return validationError(res, 'amount_cents must be a non-negative integer');
     }
 
     try {
@@ -130,11 +147,26 @@ function createApp(deps = {}) {
   });
 
   app.get('/api/v2/invoices/:invoice_id', (req, res) => {
+    if (!isValidId(req.params.invoice_id)) {
+      return validationError(res, 'invoice_id must match ^[A-Za-z0-9_-]+$');
+    }
     const invoice = invoices.get(req.params.invoice_id);
     if (!invoice) {
       return res.status(404).json({ error: 'invoice_not_found', message: `Invoice ${req.params.invoice_id} not found` });
     }
     return res.status(200).json(invoice);
+  });
+
+  // Terminal error middleware: never leak err.stack/err.message.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err && err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'invalid_json', message: 'Request body is not valid JSON' });
+    }
+    if (err && err.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'payload_too_large', message: 'Request body exceeds the 32kb limit' });
+    }
+    return res.status(500).json({ error: 'internal_error', message: 'internal error' });
   });
 
   return app;

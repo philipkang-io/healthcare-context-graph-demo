@@ -17,7 +17,9 @@ contract). Everything lives in the repo so it diffs and reviews with the code.
   `{{analyticsBaseUrl}}`).
 - `postman/environments/local.environment.yaml` — the `local` environment:
   `http://localhost:3001`-`3008` for the eight services. No secrets; the demo
-  needs no credentials.
+  needs no credentials. Error-case coverage: each POST route has a 400
+  `validation_error` request; patients also covers bad `date_of_birth` and
+  invalid `status` on PATCH.
 - `postman/specs/<service>/openapi.yaml` — the OpenAPI specs in the location
   the workspace tooling expects. This directory is **gitignored and
   generated** by `scripts/sync-specs.sh`, which copies each
