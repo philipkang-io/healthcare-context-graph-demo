@@ -1,0 +1,19 @@
+{
+  "name": "hc-billing-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Billing service for the synthetic healthcare Context Graph demo",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "express": "^4.21.2",
+    "kafkajs": "^2.2.4"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}

@@ -1,0 +1,193 @@
+openapi: 3.0.3
+info:
+  title: hc-lab-orders-service
+  version: 1.0.0
+  description: Lab orders service for the synthetic healthcare Context Graph demo. Fictional data only.
+servers:
+  - url: http://hc-lab-orders-service:3004
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: hc-lab-orders-service
+  /api/v2/lab-orders:
+    post:
+      summary: Create a lab order
+      operationId: createLabOrder
+      description: Verifies the patient via hc-patients-service and fetches EHR records from hc-ehr-service before creating the order. Publishes audit.event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patient_id, test_code]
+              properties:
+                patient_id:
+                  type: string
+                  example: pat-1001
+                test_code:
+                  type: string
+                  example: CBC
+      responses:
+        '201':
+          description: Lab order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrder'
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: patient_id and test_code are required
+        '404':
+          description: Unknown patient upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: Patient pat-9999 not found
+        '502':
+          description: Upstream service unreachable or returned 5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: An upstream service is unavailable
+  /api/v2/lab-orders/{order_id}:
+    get:
+      summary: Get a lab order
+      operationId: getLabOrder
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: lab-3001
+      responses:
+        '200':
+          description: Lab order found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrder'
+        '404':
+          description: Lab order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: lab_order_not_found
+                message: Lab order lab-9999 not found
+  /api/v2/lab-orders/{order_id}/results:
+    post:
+      summary: Record a lab result
+      operationId: createLabResult
+      description: Marks the order as resulted. Publishes lab.result.available and audit.event.
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: lab-3001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result_value, unit]
+              properties:
+                result_value:
+                  type: string
+                  example: '5.2'
+                unit:
+                  type: string
+                  example: mmol/L
+      responses:
+        '200':
+          description: Result recorded, order now in status resulted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabOrder'
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: result_value and unit are required
+        '404':
+          description: Lab order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: lab_order_not_found
+                message: Lab order lab-9999 not found
+components:
+  schemas:
+    LabOrder:
+      type: object
+      required: [order_id, patient_id, test_code, status]
+      properties:
+        order_id:
+          type: string
+          example: lab-3001
+        patient_id:
+          type: string
+          example: pat-1001
+        test_code:
+          type: string
+          example: CBC
+        status:
+          type: string
+          enum: [ordered, resulted]
+          example: ordered
+        result_value:
+          type: string
+          example: '5.2'
+        unit:
+          type: string
+          example: mmol/L
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: lab_order_not_found
+        message:
+          type: string
+          example: Lab order lab-9999 not found

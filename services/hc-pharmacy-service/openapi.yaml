@@ -1,0 +1,151 @@
+openapi: 3.0.3
+info:
+  title: hc-pharmacy-service
+  version: 1.0.0
+  description: Pharmacy service for the synthetic healthcare Context Graph demo. Fictional data only.
+servers:
+  - url: http://hc-pharmacy-service:3005
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: hc-pharmacy-service
+  /api/v2/prescriptions:
+    post:
+      summary: Issue a prescription
+      operationId: createPrescription
+      description: Verifies the patient via hc-patients-service, reads EHR record allergies from hc-ehr-service and rejects medications that conflict with a known allergy. Publishes prescription.issued and audit.event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patient_id, medication, dose]
+              properties:
+                patient_id:
+                  type: string
+                  example: pat-1001
+                medication:
+                  type: string
+                  example: Atorvastatin
+                dose:
+                  type: string
+                  example: 20mg
+      responses:
+        '201':
+          description: Prescription issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prescription'
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: patient_id, medication and dose are required
+        '404':
+          description: Unknown patient upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: Patient pat-9999 not found
+        '409':
+          description: Medication conflicts with a documented patient allergy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: allergy_conflict
+                message: Medication Penicillin conflicts with a known patient allergy
+        '502':
+          description: Upstream service unreachable or returned 5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: An upstream service is unavailable
+  /api/v2/prescriptions/{prescription_id}:
+    get:
+      summary: Get a prescription
+      operationId: getPrescription
+      parameters:
+        - name: prescription_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: rx-4001
+      responses:
+        '200':
+          description: Prescription found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prescription'
+        '404':
+          description: Prescription not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: prescription_not_found
+                message: Prescription rx-9999 not found
+components:
+  schemas:
+    Prescription:
+      type: object
+      required: [prescription_id, patient_id, medication, dose, status]
+      properties:
+        prescription_id:
+          type: string
+          example: rx-4001
+        patient_id:
+          type: string
+          example: pat-1001
+        medication:
+          type: string
+          example: Atorvastatin
+        dose:
+          type: string
+          example: 20mg
+        status:
+          type: string
+          enum: [issued]
+          example: issued
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          example: prescription_not_found
+        message:
+          type: string
+          example: Prescription rx-9999 not found
