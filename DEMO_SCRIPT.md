@@ -154,5 +154,7 @@ Ports 3001 to 3008 must be free. `start-all.sh` refuses to start otherwise.
   `appointments-service`. The graph merged them into their `hc-` successors but kept one wrong edge
   (`appointments-service` as a subscriber of `patient.created`, and `patients-service` as a publisher). The ingest log says
   that edge cannot be deleted. Expect it to appear in Steps 2 and 3, and mention it as a leftover from an earlier commit.
+- **Step 1 now lists the stale entries too.** In the final run, Step 1 also showed `patients-service` and `appointments-service`, labelled "being merged into" their `hc-` successors.
+- **Visual graph not verified.** The Explore view (Agent Context) is a team-wide canvas (20 workspaces, 34 APIs, 121 endpoints at the time of the run). Rendering of the `hc-*` nodes was not checked; do a manual pass before presenting and use the legend to hide other sources.
 - **Unanchored prompts.** The graph resolves service names, not repo topics, so "healthcare" alone can miss.
 - **Postman CLI installer.** CI installs the Postman CLI with its official install script, which is not pinned.
