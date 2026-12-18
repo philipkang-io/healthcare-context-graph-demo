@@ -25,6 +25,7 @@ cloudResources:
     ../postman/collections/hc-pharmacy-service: 52509354-25d14d5b-acd3-4396-ab66-400e9f567381
   environments:
     ../postman/environments/local.environment.yaml: 52509354-8dc4108b-d891-40aa-a29a-55e7e43308d1
+    ../postman/environments/staging.environment.yaml: 52509354-7fe09b6b-acef-4e1d-a232-1da4f8c8418b
   specs:
     ../postman/specs/hc-analytics-service/openapi.yaml: cff78889-e440-4c5b-907a-8997be2858dc
     ../postman/specs/hc-appointments-service/openapi.yaml: 627a8d84-a796-4002-9f9c-cfcc7cd53cf7
