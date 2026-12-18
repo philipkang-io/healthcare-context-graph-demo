@@ -16,3 +16,6 @@ build plan.md
 .postman/local/
 .run/
 postman/specs/
+Thumbs.db
+*.swp
+*~

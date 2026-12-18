@@ -29,6 +29,15 @@ collide with unrelated sources.
 - Seed IDs are fixed and used by Postman collections: patients `pat-1001` (active), `pat-1002` (active), `pat-1003` (inactive); appointment `apt-2001` (pat-1001); lab order `lab-3001` (pat-1001); prescription `rx-4001` (pat-1001); invoice `inv-5001` (pat-1001); ehr record `ehr-6001` (pat-1001).
 - No emails, no real phone numbers (use `555-01xx`), no local paths, no secrets anywhere.
 
+## Validation & hardening rules (apply to every service)
+
+- `express.json({ limit: '32kb' })`; a terminal error middleware returns `400 {"error":"invalid_json","message":...}` for body-parse errors, `413 payload_too_large` for oversize bodies, and `500 {"error":"internal_error","message":"internal error"}` otherwise. Never include `err.stack` or `err.message` of unexpected errors in a response.
+- All identifier inputs (path params and body fields such as `patient_id`, `appointment_id`) must be strings matching `^[A-Za-z0-9_-]+$`; otherwise `400 validation_error`. Every outbound client wraps ids in `encodeURIComponent`.
+- Body validation is type-strict: required strings must be non-empty `string`s (not numbers/arrays/objects); `date_of_birth` must be `YYYY-MM-DD`; `start_time` must parse as an ISO-8601 date-time; `amount_cents` a non-negative integer; `allergies` an array of strings. Violations -> `400 validation_error` (every POST route has this 400, documented in OpenAPI and exercised by the collections).
+- `contact` (patients) when supplied must be an object with string `phone` and `preferred_channel` in `sms|voice|portal`; only those two keys are copied. When omitted it defaults to `{"phone":"555-0100","preferred_channel":"portal"}` so `contact`, `/summary.phone` and `/summary.preferred_channel` are never null. PATCH of `contact`/`status` is validated the same way; PATCH with a missing/non-object body -> `400 validation_error`.
+- Producer call sites: `src/kafka.js` must contain one literal `producer.send({ topic: '<name>', ... })` per topic the service publishes (same pattern in all services that publish).
+- Scripts: `start-all.sh` refuses to start if a port 3001-3008 is already in use, requires the `/health` `service` field to match, and traps EXIT/INT/TERM to stop; `stop-all.sh` only signals PIDs whose command line is `node services/<name>/src/server.js`.
+
 ## Services, ports, env vars
 
 | Service | Port | Env URL var consumed |
