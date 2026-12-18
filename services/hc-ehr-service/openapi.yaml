@@ -37,6 +37,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EhrRecordList'
+        '400':
+          description: patient_id does not match ^[A-Za-z0-9_-]+$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: 'patient_id must match ^[A-Za-z0-9_-]+$'
         '404':
           description: Patient not found upstream
           content:
@@ -78,14 +87,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/EhrRecord'
         '400':
-          description: Missing or invalid fields
+          description: >-
+            Missing/invalid fields (validation_error: patient_id pattern, non-empty
+            type/note, allergies array of strings) or malformed JSON body (invalid_json)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
                 error: validation_error
-                message: type and note are required
+                message: allergies must be an array of strings
+        '413':
+          description: Request body exceeds the 32kb limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: payload_too_large
+                message: request body exceeds the 32kb limit
         '404':
           description: Patient not found upstream
           content:
@@ -112,6 +132,7 @@ components:
       required: true
       schema:
         type: string
+        pattern: '^[A-Za-z0-9_-]+$'
         example: pat-1001
   schemas:
     HealthStatus:
@@ -159,6 +180,7 @@ components:
     EhrRecordCreateRequest:
       type: object
       required: [type, note]
+      additionalProperties: false
       properties:
         type:
           type: string

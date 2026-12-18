@@ -3,6 +3,11 @@ const express = require('express');
 const SERVICE_NAME = 'hc-patients-service';
 
 const ALLOWED_PATCH_FIELDS = new Set(['first_name', 'last_name', 'contact', 'status']);
+const PATIENT_STATUSES = new Set(['active', 'inactive']);
+const PREFERRED_CHANNELS = new Set(['sms', 'voice', 'portal']);
+const DEFAULT_CONTACT = Object.freeze({ phone: '555-0100', preferred_channel: 'portal' });
+const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+const DATE_OF_BIRTH_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function seedPatients() {
   return new Map([
@@ -43,9 +48,35 @@ function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidId(value) {
+  return typeof value === 'string' && ID_PATTERN.test(value);
+}
+
+function validationError(res, message) {
+  return res.status(400).json({ error: 'validation_error', message });
+}
+
+// Copies only phone and preferred_channel into a fresh plain object; when the
+// contact is omitted entirely the defaults keep contact/summary never null.
+function sanitizeContact(contact) {
+  if (contact === undefined) {
+    return { ...DEFAULT_CONTACT };
+  }
+  if (typeof contact !== 'object' || contact === null || Array.isArray(contact)
+      || !isNonEmptyString(contact.phone)
+      || !PREFERRED_CHANNELS.has(contact.preferred_channel)) {
+    return null;
+  }
+  return { phone: contact.phone, preferred_channel: contact.preferred_channel };
+}
+
 function createApp({ publisher } = {}) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '32kb' }));
 
   const patients = seedPatients();
   let sequence = 1004;
@@ -63,15 +94,19 @@ function createApp({ publisher } = {}) {
   });
 
   app.post('/api/v2/patients', async (req, res) => {
-    const { first_name, last_name, date_of_birth, contact } = req.body || {};
-    if (!isNonEmptyString(first_name) || !isNonEmptyString(last_name) || !isNonEmptyString(date_of_birth)) {
-      return res.status(400).json({
-        error: 'validation_error',
-        message: 'first_name, last_name and date_of_birth are required',
-      });
+    if (!isPlainObject(req.body)) {
+      return validationError(res, 'request body must be a JSON object');
     }
-    if (contact !== undefined && (typeof contact !== 'object' || contact === null)) {
-      return res.status(400).json({ error: 'validation_error', message: 'contact must be an object' });
+    const { first_name, last_name, date_of_birth, contact } = req.body;
+    if (!isNonEmptyString(first_name) || !isNonEmptyString(last_name)) {
+      return validationError(res, 'first_name and last_name are required non-empty strings');
+    }
+    if (!isNonEmptyString(date_of_birth) || !DATE_OF_BIRTH_PATTERN.test(date_of_birth)) {
+      return validationError(res, 'date_of_birth is required in YYYY-MM-DD format');
+    }
+    const sanitizedContact = sanitizeContact(contact);
+    if (sanitizedContact === null) {
+      return validationError(res, 'contact must be an object with string phone and preferred_channel in sms|voice|portal');
     }
     const now = new Date().toISOString();
     const patient = {
@@ -80,7 +115,7 @@ function createApp({ publisher } = {}) {
       last_name,
       date_of_birth,
       status: 'active',
-      contact: contact || null,
+      contact: sanitizedContact,
       created_at: now,
       updated_at: now,
     };
@@ -103,6 +138,9 @@ function createApp({ publisher } = {}) {
   });
 
   app.get('/api/v2/patients/:patient_id', (req, res) => {
+    if (!isValidId(req.params.patient_id)) {
+      return validationError(res, 'patient_id must match ^[A-Za-z0-9_-]+$');
+    }
     const patient = patients.get(req.params.patient_id);
     if (!patient) {
       return res.status(404).json({ error: 'patient_not_found', message: `patient ${req.params.patient_id} not found` });
@@ -111,11 +149,18 @@ function createApp({ publisher } = {}) {
   });
 
   app.patch('/api/v2/patients/:patient_id', async (req, res) => {
+    if (!isValidId(req.params.patient_id)) {
+      return validationError(res, 'patient_id must match ^[A-Za-z0-9_-]+$');
+    }
     const patient = patients.get(req.params.patient_id);
     if (!patient) {
       return res.status(404).json({ error: 'patient_not_found', message: `patient ${req.params.patient_id} not found` });
     }
-    const body = req.body || {};
+    if (!isPlainObject(req.body) || Object.keys(req.body).length === 0) {
+      return validationError(res, 'request body must be a JSON object with at least one field');
+    }
+    const body = req.body;
+    // Field allow-list is checked before any value validation.
     const unknown = Object.keys(body).filter((key) => !ALLOWED_PATCH_FIELDS.has(key));
     if (unknown.length > 0) {
       return res.status(400).json({
@@ -123,8 +168,24 @@ function createApp({ publisher } = {}) {
         message: `cannot update field(s): ${unknown.join(', ')}`,
       });
     }
+    if (body.first_name !== undefined && !isNonEmptyString(body.first_name)) {
+      return validationError(res, 'first_name must be a non-empty string');
+    }
+    if (body.last_name !== undefined && !isNonEmptyString(body.last_name)) {
+      return validationError(res, 'last_name must be a non-empty string');
+    }
+    if (body.status !== undefined && !PATIENT_STATUSES.has(body.status)) {
+      return validationError(res, 'status must be one of active|inactive');
+    }
+    let sanitizedContact;
+    if (body.contact !== undefined) {
+      sanitizedContact = sanitizeContact(body.contact);
+      if (sanitizedContact === null) {
+        return validationError(res, 'contact must be an object with string phone and preferred_channel in sms|voice|portal');
+      }
+    }
     for (const key of Object.keys(body)) {
-      patient[key] = body[key];
+      patient[key] = key === 'contact' ? sanitizedContact : body[key];
     }
     patient.updated_at = new Date().toISOString();
     await publish.publish('patient.updated', patient.patient_id, patient);
@@ -133,17 +194,34 @@ function createApp({ publisher } = {}) {
   });
 
   app.get('/api/v2/patients/:patient_id/summary', (req, res) => {
+    if (!isValidId(req.params.patient_id)) {
+      return validationError(res, 'patient_id must match ^[A-Za-z0-9_-]+$');
+    }
     const patient = patients.get(req.params.patient_id);
     if (!patient) {
       return res.status(404).json({ error: 'patient_not_found', message: `patient ${req.params.patient_id} not found` });
     }
+    const contact = sanitizeContact(patient.contact) || { ...DEFAULT_CONTACT };
     return res.status(200).json({
       patient_id: patient.patient_id,
       display_name: `${patient.first_name} ${patient.last_name}`,
       status: patient.status,
-      preferred_channel: patient.contact ? patient.contact.preferred_channel : null,
-      phone: patient.contact ? patient.contact.phone : null,
+      preferred_channel: contact.preferred_channel,
+      phone: contact.phone,
     });
+  });
+
+  // Terminal error middleware: body-parse failures and unexpected errors keep
+  // the {error,message} envelope and never leak err.stack/err.message.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err && err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'invalid_json', message: 'request body is not valid JSON' });
+    }
+    if (err && err.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'payload_too_large', message: 'request body exceeds the 32kb limit' });
+    }
+    return res.status(500).json({ error: 'internal_error', message: 'internal error' });
   });
 
   return app;

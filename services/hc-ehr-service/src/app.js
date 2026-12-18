@@ -16,13 +16,27 @@ function seedRecords() {
   return records;
 }
 
+const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function isValidId(value) {
+  return typeof value === 'string' && ID_PATTERN.test(value);
+}
+
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function validationError(res, message) {
+  return res.status(400).json({ error: 'validation_error', message });
+}
+
 function createApp({ publisher, patientsClient, demographicsCache } = {}) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '32kb' }));
 
   const records = seedRecords();
   let sequence = 6002;
@@ -37,6 +51,9 @@ function createApp({ publisher, patientsClient, demographicsCache } = {}) {
 
   app.get('/api/v2/ehr/:patient_id/records', async (req, res) => {
     const patientId = req.params.patient_id;
+    if (!isValidId(patientId)) {
+      return validationError(res, 'patient_id must match ^[A-Za-z0-9_-]+$');
+    }
     let summary;
     try {
       summary = await patients.getPatientSummary(patientId);
@@ -62,12 +79,15 @@ function createApp({ publisher, patientsClient, demographicsCache } = {}) {
 
   app.post('/api/v2/ehr/:patient_id/records', async (req, res) => {
     const patientId = req.params.patient_id;
+    if (!isValidId(patientId)) {
+      return validationError(res, 'patient_id must match ^[A-Za-z0-9_-]+$');
+    }
     const { type, note, allergies } = req.body || {};
     if (!isNonEmptyString(type) || !isNonEmptyString(note)) {
-      return res.status(400).json({ error: 'validation_error', message: 'type and note are required' });
+      return validationError(res, 'type and note are required non-empty strings');
     }
-    if (allergies !== undefined && !Array.isArray(allergies)) {
-      return res.status(400).json({ error: 'validation_error', message: 'allergies must be an array of strings' });
+    if (allergies !== undefined && !isStringArray(allergies)) {
+      return validationError(res, 'allergies must be an array of strings');
     }
     try {
       await patients.getPatientSummary(patientId);
@@ -96,6 +116,18 @@ function createApp({ publisher, patientsClient, demographicsCache } = {}) {
     });
     const { patient_id, created_at, ...responseRecord } = record;
     return res.status(201).json(responseRecord);
+  });
+
+  // Terminal error middleware: never leaks err.stack/err.message.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err && err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'invalid_json', message: 'request body is not valid JSON' });
+    }
+    if (err && err.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'payload_too_large', message: 'request body exceeds the 32kb limit' });
+    }
+    return res.status(500).json({ error: 'internal_error', message: 'internal error' });
   });
 
   return app;

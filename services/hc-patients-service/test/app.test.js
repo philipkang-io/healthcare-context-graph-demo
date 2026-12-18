@@ -169,3 +169,146 @@ test('GET /api/v2/patients/:patient_id/summary returns 404 patient_not_found for
   assert.equal(res.status, 404);
   assert.equal(res.body.error, 'patient_not_found');
 });
+
+// --- Hardening rules (see docs/ARCHITECTURE.md "Validation & hardening rules") ---
+
+test('POST /api/v2/patients with malformed JSON returns 400 invalid_json without stack text', async () => {
+  const { app } = setup();
+  const res = await request(app)
+    .post('/api/v2/patients')
+    .set('Content-Type', 'application/json')
+    .send('{"first_name": ');
+  assert.equal(res.status, 400);
+  assert.deepEqual(Object.keys(res.body).sort(), ['error', 'message']);
+  assert.equal(res.body.error, 'invalid_json');
+  assert.equal(typeof res.body.message, 'string');
+  assert.ok(!JSON.stringify(res.body).includes('entity.parse.failed'));
+  assert.ok(!JSON.stringify(res.body).includes('SyntaxError'));
+  assert.ok(!JSON.stringify(res.body).includes(' at '));
+});
+
+test('POST /api/v2/patients with an oversize body returns 413 payload_too_large', async () => {
+  const { app } = setup();
+  const res = await request(app)
+    .post('/api/v2/patients')
+    .send({ first_name: 'A'.repeat(40 * 1024), last_name: 'Big', date_of_birth: '1990-01-01' });
+  assert.equal(res.status, 413);
+  assert.equal(res.body.error, 'payload_too_large');
+  assert.equal(typeof res.body.message, 'string');
+});
+
+test('src/kafka.js publishes via literal producer.send call sites per topic', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'kafka.js'), 'utf8');
+  assert.ok(source.includes("producer.send({ topic: 'patient.created'"));
+  assert.ok(source.includes("producer.send({ topic: 'patient.updated'"));
+  assert.ok(source.includes("producer.send({ topic: 'audit.event'"));
+});
+
+test('GET/PATCH /api/v2/patients/:patient_id reject ids outside ^[A-Za-z0-9_-]+$', async () => {
+  const { app } = setup();
+  for (const badId of ['pat..1001', 'pat%201001', 'pat%3Fq']) {
+    const res = await request(app).get(`/api/v2/patients/${badId}`);
+    assert.equal(res.status, 400, badId);
+    assert.equal(res.body.error, 'validation_error');
+  }
+  const resPatch = await request(app).patch('/api/v2/patients/pat..1001').send({ last_name: 'X' });
+  assert.equal(resPatch.status, 400);
+  assert.equal(resPatch.body.error, 'validation_error');
+});
+
+test('PATCH /api/v2/patients/:patient_id rejects a missing or non-object body', async () => {
+  const { app } = setup();
+  const resMissing = await request(app).patch('/api/v2/patients/pat-1002');
+  assert.equal(resMissing.status, 400);
+  assert.equal(resMissing.body.error, 'validation_error');
+  const resArray = await request(app).patch('/api/v2/patients/pat-1002').send([{ last_name: 'X' }]);
+  assert.equal(resArray.status, 400);
+  assert.equal(resArray.body.error, 'validation_error');
+});
+
+test('PATCH /api/v2/patients/:patient_id validates names, status and contact', async () => {
+  const { app } = setup();
+  for (const body of [{ first_name: '' }, { first_name: 42 }, { last_name: '' }, { last_name: ['x'] }]) {
+    const res = await request(app).patch('/api/v2/patients/pat-1002').send(body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.equal(res.body.error, 'validation_error');
+  }
+  for (const body of [{ status: 'paused' }, { status: 1 }]) {
+    const res = await request(app).patch('/api/v2/patients/pat-1002').send(body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.equal(res.body.error, 'validation_error');
+  }
+  for (const body of [
+    { contact: null },
+    { contact: { phone: '555-0102' } },
+    { contact: { phone: 5550102, preferred_channel: 'sms' } },
+    { contact: { phone: '555-0102', preferred_channel: 'pigeon' } },
+  ]) {
+    const res = await request(app).patch('/api/v2/patients/pat-1002').send(body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.equal(res.body.error, 'validation_error');
+  }
+});
+
+test('PATCH /api/v2/patients/:patient_id checks invalid_field before value validation', async () => {
+  const { app } = setup();
+  const res = await request(app)
+    .patch('/api/v2/patients/pat-1002')
+    .send({ patient_id: 'pat-9000', status: 'bogus' });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error, 'invalid_field');
+});
+
+test('POST /api/v2/patients defaults contact and copies only phone and preferred_channel', async () => {
+  const { app } = setup();
+  const resDefault = await request(app)
+    .post('/api/v2/patients')
+    .send({ first_name: 'Noc', last_name: 'Ontact', date_of_birth: '1990-01-01' });
+  assert.equal(resDefault.status, 201);
+  assert.deepEqual(resDefault.body.contact, { phone: '555-0100', preferred_channel: 'portal' });
+  const summary = await request(app).get(`/api/v2/patients/${resDefault.body.patient_id}/summary`);
+  assert.equal(summary.status, 200);
+  assert.equal(summary.body.phone, '555-0100');
+  assert.equal(summary.body.preferred_channel, 'portal');
+
+  const resExtra = await request(app)
+    .post('/api/v2/patients')
+    .send({
+      first_name: 'Extra',
+      last_name: 'Keys',
+      date_of_birth: '1990-01-01',
+      contact: { phone: '555-0110', preferred_channel: 'sms', nickname: 'drop-me' },
+    });
+  assert.equal(resExtra.status, 201);
+  assert.deepEqual(resExtra.body.contact, { phone: '555-0110', preferred_channel: 'sms' });
+});
+
+test('POST /api/v2/patients enforces YYYY-MM-DD date_of_birth and contact shape', async () => {
+  const { app, publisher } = setup();
+  const base = { first_name: 'Test', last_name: 'Patient' };
+  for (const dob of ['1980-1-1', '01/01/1980', '19800101', 19800101, '1980-01-01T00:00:00Z']) {
+    const res = await request(app).post('/api/v2/patients').send({ ...base, date_of_birth: dob });
+    assert.equal(res.status, 400, String(dob));
+    assert.equal(res.body.error, 'validation_error');
+  }
+  for (const contact of [null, 'sms', [], { phone: '555-0101' }, { phone: '555-0101', preferred_channel: 'fax' }]) {
+    const res = await request(app)
+      .post('/api/v2/patients')
+      .send({ ...base, date_of_birth: '1980-01-01', contact });
+    assert.equal(res.status, 400, JSON.stringify(contact));
+    assert.equal(res.body.error, 'validation_error');
+  }
+  assert.equal(publisher.calls.length, 0);
+});
+
+test('GET /api/v2/patients/:patient_id/summary always returns non-null phone and preferred_channel', async () => {
+  const { app } = setup();
+  const res = await request(app).post('/api/v2/patients')
+    .send({ first_name: 'Sum', last_name: 'Mary', date_of_birth: '1988-08-08' });
+  const summary = await request(app).get(`/api/v2/patients/${res.body.patient_id}/summary`);
+  assert.equal(summary.status, 200);
+  assert.equal(typeof summary.body.phone, 'string');
+  assert.equal(typeof summary.body.preferred_channel, 'string');
+});

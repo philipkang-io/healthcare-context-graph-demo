@@ -15,13 +15,34 @@ function seedAppointments() {
   ]);
 }
 
+const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function isValidId(value) {
+  return typeof value === 'string' && ID_PATTERN.test(value);
+}
+
+// Accepts ISO-8601 date-times such as 2026-02-01T15:00:00Z or with an offset.
+function isIsoDateTime(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?$/.test(value)) {
+    return false;
+  }
+  return !Number.isNaN(Date.parse(value));
+}
+
+function validationError(res, message) {
+  return res.status(400).json({ error: 'validation_error', message });
+}
+
 function createApp({ publisher, patientsClient } = {}) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '32kb' }));
 
   const appointments = seedAppointments();
   let sequence = 2002;
@@ -41,11 +62,14 @@ function createApp({ publisher, patientsClient } = {}) {
 
   app.post('/api/v2/appointments', async (req, res) => {
     const { patient_id, start_time, reason } = req.body || {};
-    if (!isNonEmptyString(patient_id) || !isNonEmptyString(start_time) || !isNonEmptyString(reason)) {
-      return res.status(400).json({
-        error: 'validation_error',
-        message: 'patient_id, start_time and reason are required',
-      });
+    if (!isValidId(patient_id)) {
+      return validationError(res, 'patient_id is required and must match ^[A-Za-z0-9_-]+$');
+    }
+    if (!isIsoDateTime(start_time)) {
+      return validationError(res, 'start_time is required and must be an ISO-8601 date-time');
+    }
+    if (!isNonEmptyString(reason)) {
+      return validationError(res, 'reason is required and must be a non-empty string');
     }
     let patient;
     try {
@@ -73,6 +97,9 @@ function createApp({ publisher, patientsClient } = {}) {
   });
 
   app.get('/api/v2/appointments/:appointment_id', (req, res) => {
+    if (!isValidId(req.params.appointment_id)) {
+      return validationError(res, 'appointment_id must match ^[A-Za-z0-9_-]+$');
+    }
     const appointment = appointments.get(req.params.appointment_id);
     if (!appointment) {
       return res.status(404).json({
@@ -84,6 +111,9 @@ function createApp({ publisher, patientsClient } = {}) {
   });
 
   app.post('/api/v2/appointments/:appointment_id/cancel', async (req, res) => {
+    if (!isValidId(req.params.appointment_id)) {
+      return validationError(res, 'appointment_id must match ^[A-Za-z0-9_-]+$');
+    }
     const appointment = appointments.get(req.params.appointment_id);
     if (!appointment) {
       return res.status(404).json({
@@ -98,6 +128,18 @@ function createApp({ publisher, patientsClient } = {}) {
     await publish.publish('appointment.cancelled', appointment.appointment_id, appointment);
     await publishAudit('appointment.cancelled', appointment.appointment_id);
     return res.status(200).json(appointment);
+  });
+
+  // Terminal error middleware: never leaks err.stack/err.message.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err && err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'invalid_json', message: 'request body is not valid JSON' });
+    }
+    if (err && err.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'payload_too_large', message: 'request body exceeds the 32kb limit' });
+    }
+    return res.status(500).json({ error: 'internal_error', message: 'internal error' });
   });
 
   return app;

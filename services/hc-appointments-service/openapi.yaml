@@ -42,14 +42,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/Appointment'
         '400':
-          description: Missing required fields
+          description: >-
+            Missing/invalid fields (validation_error: patient_id pattern, ISO-8601
+            start_time, non-empty reason) or malformed JSON body (invalid_json)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
                 error: validation_error
-                message: patient_id, start_time and reason are required
+                message: start_time is required and must be an ISO-8601 date-time
+        '413':
+          description: Request body exceeds the 32kb limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: payload_too_large
+                message: request body exceeds the 32kb limit
         '404':
           description: Patient not found upstream
           content:
@@ -91,6 +102,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Appointment'
+        '400':
+          description: appointment_id does not match ^[A-Za-z0-9_-]+$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: 'appointment_id must match ^[A-Za-z0-9_-]+$'
         '404':
           description: Appointment not found
           content:
@@ -115,6 +135,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Appointment'
+        '400':
+          description: appointment_id does not match ^[A-Za-z0-9_-]+$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: 'appointment_id must match ^[A-Za-z0-9_-]+$'
         '404':
           description: Appointment not found
           content:
@@ -141,6 +170,7 @@ components:
       required: true
       schema:
         type: string
+        pattern: '^[A-Za-z0-9_-]+$'
         example: apt-2001
   schemas:
     HealthStatus:
@@ -176,9 +206,11 @@ components:
     AppointmentCreateRequest:
       type: object
       required: [patient_id, start_time, reason]
+      additionalProperties: false
       properties:
         patient_id:
           type: string
+          pattern: '^[A-Za-z0-9_-]+$'
           example: pat-1001
         start_time:
           type: string
