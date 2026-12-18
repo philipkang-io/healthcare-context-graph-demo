@@ -1,0 +1,18 @@
+{
+  "name": "hc-patients-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Synthetic patient registry service (fictional data only)",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "kafkajs": "^2.2.4"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}

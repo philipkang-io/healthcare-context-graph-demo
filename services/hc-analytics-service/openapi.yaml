@@ -1,0 +1,58 @@
+openapi: 3.0.3
+info:
+  title: hc-analytics-service
+  version: 1.0.0
+  description: >-
+    Synthetic analytics service for the healthcare Context Graph demo (fictional data only).
+    Consumes `patient.created`, `patient.updated` and `audit.event`; publishes nothing; calls nobody.
+servers:
+  - url: http://hc-analytics-service:3008
+    description: Default service URL (docker/k8s-style DNS name)
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /api/v2/analytics/summary:
+    get:
+      summary: Analytics counters summary
+      operationId: getAnalyticsSummary
+      responses:
+        '200':
+          description: Aggregate event counters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSummary'
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: hc-analytics-service
+    AnalyticsSummary:
+      type: object
+      required: [patients_created, patients_updated, audit_events]
+      properties:
+        patients_created:
+          type: integer
+          example: 2
+        patients_updated:
+          type: integer
+          example: 1
+        audit_events:
+          type: integer
+          example: 5

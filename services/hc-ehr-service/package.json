@@ -1,0 +1,19 @@
+{
+  "name": "hc-ehr-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Synthetic EHR service (fictional data only)",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.4",
+    "express": "^4.19.2",
+    "kafkajs": "^2.2.4"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}

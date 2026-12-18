@@ -1,0 +1,196 @@
+openapi: 3.0.3
+info:
+  title: hc-appointments-service
+  version: 1.0.0
+  description: Synthetic appointments service for the healthcare Context Graph demo (fictional data only).
+servers:
+  - url: http://hc-appointments-service:3002
+    description: Default service URL (docker/k8s-style DNS name)
+tags:
+  - name: appointments
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /api/v2/appointments:
+    post:
+      summary: Book an appointment
+      operationId: bookAppointment
+      tags: [appointments]
+      description: >-
+        Verifies the patient via hc-patients-service
+        (`GET /api/v2/patients/{patient_id}`). Publishes `appointment.booked` and `audit.event`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentCreateRequest'
+      responses:
+        '201':
+          description: Appointment booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          description: Missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: patient_id, start_time and reason are required
+        '404':
+          description: Patient not found upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: patient pat-9999 not found
+        '409':
+          description: Patient is inactive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_inactive
+                message: patient pat-1003 is inactive
+        '502':
+          description: Patients service unreachable or 5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: patients service is unavailable
+  /api/v2/appointments/{appointment_id}:
+    get:
+      summary: Get an appointment by id
+      operationId: getAppointment
+      tags: [appointments]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The appointment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '404':
+          description: Appointment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: appointment_not_found
+                message: appointment apt-9999 not found
+  /api/v2/appointments/{appointment_id}/cancel:
+    post:
+      summary: Cancel an appointment
+      operationId: cancelAppointment
+      tags: [appointments]
+      description: Publishes `appointment.cancelled` and `audit.event`.
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: Appointment cancelled (status becomes `cancelled`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '404':
+          description: Appointment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: appointment_not_found
+                message: appointment apt-9999 not found
+        '409':
+          description: Appointment already cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: already_cancelled
+                message: appointment apt-2001 is already cancelled
+components:
+  parameters:
+    AppointmentId:
+      name: appointment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        example: apt-2001
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: hc-appointments-service
+    Appointment:
+      type: object
+      required: [appointment_id, patient_id, start_time, reason, status]
+      properties:
+        appointment_id:
+          type: string
+          example: apt-2001
+        patient_id:
+          type: string
+          example: pat-1001
+        start_time:
+          type: string
+          format: date-time
+          example: '2026-02-01T15:00:00Z'
+        reason:
+          type: string
+          example: Annual checkup
+        status:
+          type: string
+          enum: [booked, cancelled]
+    AppointmentCreateRequest:
+      type: object
+      required: [patient_id, start_time, reason]
+      properties:
+        patient_id:
+          type: string
+          example: pat-1001
+        start_time:
+          type: string
+          format: date-time
+        reason:
+          type: string
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: snake_case error code
+        message:
+          type: string

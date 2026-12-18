@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: hc-ehr-service
+  version: 1.0.0
+  description: Synthetic EHR service for the healthcare Context Graph demo (fictional data only).
+servers:
+  - url: http://hc-ehr-service:3003
+    description: Default service URL (docker/k8s-style DNS name)
+tags:
+  - name: ehr
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /api/v2/ehr/{patient_id}/records:
+    get:
+      summary: List EHR records for a patient
+      operationId: listEhrRecords
+      tags: [ehr]
+      description: >-
+        Validates the patient via hc-patients-service
+        (`GET /api/v2/patients/{patient_id}/summary`).
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+      responses:
+        '200':
+          description: Patient records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EhrRecordList'
+        '404':
+          description: Patient not found upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: patient pat-9999 not found
+        '502':
+          description: Patients service unreachable or 5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: patients service is unavailable
+    post:
+      summary: Create an EHR record for a patient
+      operationId: createEhrRecord
+      tags: [ehr]
+      description: >-
+        Validates the patient via hc-patients-service
+        (`GET /api/v2/patients/{patient_id}/summary`). Publishes `audit.event`.
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EhrRecordCreateRequest'
+      responses:
+        '201':
+          description: Record created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EhrRecord'
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: type and note are required
+        '404':
+          description: Patient not found upstream
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: patient pat-9999 not found
+        '502':
+          description: Patients service unreachable or 5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: patients service is unavailable
+components:
+  parameters:
+    PatientId:
+      name: patient_id
+      in: path
+      required: true
+      schema:
+        type: string
+        example: pat-1001
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: hc-ehr-service
+    EhrRecord:
+      type: object
+      required: [record_id, type, note]
+      properties:
+        record_id:
+          type: string
+          example: ehr-6001
+        type:
+          type: string
+          example: note
+        note:
+          type: string
+          example: Baseline intake visit; fictional data.
+        allergies:
+          type: array
+          items:
+            type: string
+          example: [penicillin]
+    EhrRecordList:
+      type: object
+      required: [patient_id, display_name, records]
+      properties:
+        patient_id:
+          type: string
+          example: pat-1001
+        display_name:
+          type: string
+          example: Ada Example
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/EhrRecord'
+    EhrRecordCreateRequest:
+      type: object
+      required: [type, note]
+      properties:
+        type:
+          type: string
+          example: note
+        note:
+          type: string
+          example: Fictional follow-up note.
+        allergies:
+          type: array
+          items:
+            type: string
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: snake_case error code
+        message:
+          type: string

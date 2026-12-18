@@ -1,0 +1,286 @@
+openapi: 3.0.3
+info:
+  title: hc-patients-service
+  version: 1.0.0
+  description: Synthetic patient registry for the healthcare Context Graph demo (fictional data only).
+servers:
+  - url: http://hc-patients-service:3001
+    description: Default service URL (docker/k8s-style DNS name)
+tags:
+  - name: patients
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /api/v2/patients:
+    post:
+      summary: Create a patient
+      operationId: createPatient
+      tags: [patients]
+      description: Publishes `patient.created` and `audit.event`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientCreateRequest'
+      responses:
+        '201':
+          description: Patient created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '400':
+          description: Missing or invalid required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: first_name, last_name and date_of_birth are required
+  /api/v2/patients/search:
+    get:
+      summary: Search patients by name
+      operationId: searchPatients
+      tags: [patients]
+      description: Case-insensitive match on first/last name. Declared before /api/v2/patients/{patient_id}.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching patients
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientSearchResults'
+        '400':
+          description: Query parameter q is absent or empty
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: missing_query
+                message: query parameter q is required
+  /api/v2/patients/{patient_id}:
+    get:
+      summary: Get a patient by id
+      operationId: getPatient
+      tags: [patients]
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+      responses:
+        '200':
+          description: The patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '404':
+          description: Patient not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: patient pat-9999 not found
+    patch:
+      summary: Partially update a patient
+      operationId: updatePatient
+      tags: [patients]
+      description: >-
+        Partial update of first_name, last_name, contact, status.
+        Publishes `patient.updated` and `audit.event`.
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientPatchRequest'
+      responses:
+        '200':
+          description: Updated patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '400':
+          description: Unknown or immutable field in the patch body (incl. patient_id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: invalid_field
+                message: 'cannot update field(s): patient_id'
+        '404':
+          description: Patient not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: patient pat-9999 not found
+  /api/v2/patients/{patient_id}/summary:
+    get:
+      summary: Get a patient summary
+      operationId: getPatientSummary
+      tags: [patients]
+      parameters:
+        - $ref: '#/components/parameters/PatientId'
+      responses:
+        '200':
+          description: Patient summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientSummary'
+        '404':
+          description: Patient not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: patient_not_found
+                message: patient pat-9999 not found
+components:
+  parameters:
+    PatientId:
+      name: patient_id
+      in: path
+      required: true
+      schema:
+        type: string
+        example: pat-1001
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: hc-patients-service
+    Contact:
+      type: object
+      properties:
+        phone:
+          type: string
+          example: '555-0101'
+        preferred_channel:
+          type: string
+          enum: [sms, voice, portal]
+    Patient:
+      type: object
+      required: [patient_id, first_name, last_name, date_of_birth, status, created_at, updated_at]
+      properties:
+        patient_id:
+          type: string
+          example: pat-1001
+        first_name:
+          type: string
+          example: Ada
+        last_name:
+          type: string
+          example: Example
+        date_of_birth:
+          type: string
+          format: date
+          example: '1980-01-01'
+        status:
+          type: string
+          enum: [active, inactive]
+        contact:
+          $ref: '#/components/schemas/Contact'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PatientCreateRequest:
+      type: object
+      required: [first_name, last_name, date_of_birth]
+      properties:
+        first_name:
+          type: string
+        last_name:
+          type: string
+        date_of_birth:
+          type: string
+          format: date
+        contact:
+          $ref: '#/components/schemas/Contact'
+    PatientPatchRequest:
+      type: object
+      description: Only first_name, last_name, contact and status may be patched.
+      properties:
+        first_name:
+          type: string
+        last_name:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        contact:
+          $ref: '#/components/schemas/Contact'
+    PatientSearchResults:
+      type: object
+      required: [results, total]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Patient'
+        total:
+          type: integer
+          example: 1
+    PatientSummary:
+      type: object
+      required: [patient_id, display_name, status, preferred_channel, phone]
+      properties:
+        patient_id:
+          type: string
+          example: pat-1001
+        display_name:
+          type: string
+          example: Ada Example
+        status:
+          type: string
+          enum: [active, inactive]
+        preferred_channel:
+          type: string
+          enum: [sms, voice, portal]
+        phone:
+          type: string
+          example: '555-0101'
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: snake_case error code
+        message:
+          type: string
