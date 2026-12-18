@@ -1,0 +1,42 @@
+name: staging
+values:
+  - key: patientsBaseUrl
+    value: 'https://patients.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the patients service
+  - key: appointmentsBaseUrl
+    value: 'https://appointments.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the appointments service
+  - key: ehrBaseUrl
+    value: 'https://ehr.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the ehr service
+  - key: labOrdersBaseUrl
+    value: 'https://lab-orders.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the lab-orders service
+  - key: pharmacyBaseUrl
+    value: 'https://pharmacy.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the pharmacy service
+  - key: billingBaseUrl
+    value: 'https://billing.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the billing service
+  - key: notificationsBaseUrl
+    value: 'https://notifications.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the notifications service
+  - key: analyticsBaseUrl
+    value: 'https://analytics.staging.hc-platform.example.com'
+    enabled: true
+    type: default
+    description: Staging base URL for the analytics service

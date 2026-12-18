@@ -2,12 +2,12 @@ openapi: 3.0.3
 info:
   title: hc-analytics-service
   version: 1.0.0
-  description: >-
-    Synthetic analytics service for the healthcare Context Graph demo (fictional data only).
-    Consumes `patient.created`, `patient.updated` and `audit.event`; publishes nothing; calls nobody.
+  description: "Event analytics. Consumes patient.created, patient.updated and audit.event; calls no other service."
 servers:
   - url: http://hc-analytics-service:3008
     description: Default service URL (docker/k8s-style DNS name)
+  - url: https://analytics.staging.hc-platform.example.com
+    description: Staging
 paths:
   /health:
     get:

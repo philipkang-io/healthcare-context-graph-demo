@@ -2,9 +2,11 @@ openapi: 3.0.3
 info:
   title: hc-billing-service
   version: 1.0.0
-  description: Billing service for the synthetic healthcare Context Graph demo. Fictional data only.
+  description: "Invoicing for completed appointments. Calls hc-patients-service and hc-appointments-service. Publishes invoice.issued and audit.event."
 servers:
   - url: http://hc-billing-service:3006
+  - url: https://billing.staging.hc-platform.example.com
+    description: Staging
 paths:
   /health:
     get:

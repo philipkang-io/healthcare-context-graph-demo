@@ -2,9 +2,11 @@ openapi: 3.0.3
 info:
   title: hc-pharmacy-service
   version: 1.0.0
-  description: Pharmacy service for the synthetic healthcare Context Graph demo. Fictional data only.
+  description: "Prescription issuing with allergy checks. Calls hc-patients-service and hc-ehr-service. Publishes prescription.issued and audit.event."
 servers:
   - url: http://hc-pharmacy-service:3005
+  - url: https://pharmacy.staging.hc-platform.example.com
+    description: Staging
 paths:
   /health:
     get:

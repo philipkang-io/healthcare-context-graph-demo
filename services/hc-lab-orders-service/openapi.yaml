@@ -2,9 +2,11 @@ openapi: 3.0.3
 info:
   title: hc-lab-orders-service
   version: 1.0.0
-  description: Lab orders service for the synthetic healthcare Context Graph demo. Fictional data only.
+  description: "Laboratory orders and results. Verifies patients via hc-patients-service and reads records from hc-ehr-service. Publishes lab.result.available and audit.event."
 servers:
   - url: http://hc-lab-orders-service:3004
+  - url: https://lab-orders.staging.hc-platform.example.com
+    description: Staging
 paths:
   /health:
     get:

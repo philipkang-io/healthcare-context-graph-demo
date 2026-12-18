@@ -2,10 +2,12 @@ openapi: 3.0.3
 info:
   title: hc-ehr-service
   version: 1.0.0
-  description: Synthetic EHR service for the healthcare Context Graph demo (fictional data only).
+  description: "Electronic health record service: clinical notes and allergies per patient. Reads patient summaries from hc-patients-service, consumes patient.created and patient.updated, publishes audit.event."
 servers:
   - url: http://hc-ehr-service:3003
     description: Default service URL (docker/k8s-style DNS name)
+  - url: https://ehr.staging.hc-platform.example.com
+    description: Staging
 tags:
   - name: ehr
 paths:
@@ -157,7 +159,7 @@ components:
           example: note
         note:
           type: string
-          example: Baseline intake visit; fictional data.
+          example: Baseline intake visit.
         allergies:
           type: array
           items:
@@ -187,7 +189,7 @@ components:
           example: note
         note:
           type: string
-          example: Fictional follow-up note.
+          example: Follow-up note.
         allergies:
           type: array
           items:

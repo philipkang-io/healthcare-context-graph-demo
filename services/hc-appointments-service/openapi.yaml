@@ -2,10 +2,12 @@ openapi: 3.0.3
 info:
   title: hc-appointments-service
   version: 1.0.0
-  description: Synthetic appointments service for the healthcare Context Graph demo (fictional data only).
+  description: "Appointment scheduling. Verifies patients via hc-patients-service. Publishes appointment.booked, appointment.cancelled and audit.event."
 servers:
   - url: http://hc-appointments-service:3002
     description: Default service URL (docker/k8s-style DNS name)
+  - url: https://appointments.staging.hc-platform.example.com
+    description: Staging
 tags:
   - name: appointments
 paths:

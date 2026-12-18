@@ -2,10 +2,12 @@ openapi: 3.0.3
 info:
   title: hc-patients-service
   version: 1.0.0
-  description: Synthetic patient registry for the healthcare Context Graph demo (fictional data only).
+  description: "Patient registry: demographics, contact preferences and patient search. Publishes patient.created, patient.updated and audit.event."
 servers:
   - url: http://hc-patients-service:3001
     description: Default service URL (docker/k8s-style DNS name)
+  - url: https://patients.staging.hc-platform.example.com
+    description: Staging
 tags:
   - name: patients
 paths:

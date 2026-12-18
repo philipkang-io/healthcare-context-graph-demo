@@ -2,9 +2,11 @@ openapi: 3.0.3
 info:
   title: hc-notifications-service
   version: 1.0.0
-  description: Notifications service for the synthetic healthcare Context Graph demo. Consumes appointment.booked, lab.result.available, invoice.issued and prescription.issued; each handler looks up the patient summary via hc-patients-service and stores a notification. Fictional data only.
+  description: "Patient notifications. Consumes appointment.booked, lab.result.available, invoice.issued and prescription.issued; looks up contact preferences via hc-patients-service."
 servers:
   - url: http://hc-notifications-service:3007
+  - url: https://notifications.staging.hc-platform.example.com
+    description: Staging
 paths:
   /health:
     get:
