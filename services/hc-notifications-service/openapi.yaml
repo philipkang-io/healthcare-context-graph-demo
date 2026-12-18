@@ -141,7 +141,7 @@ components:
           example: sms
         subject:
           type: string
-          example: Appointment booked: apt-2001
+          example: "Appointment booked: apt-2001"
         topic:
           type: string
           enum: [appointment.booked, lab.result.available, invoice.issued, prescription.issued]

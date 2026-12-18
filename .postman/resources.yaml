@@ -11,3 +11,26 @@ resourceNameMappings:
     - ../postman/specs/hc-billing-service/openapi.yaml: hc-billing-service
     - ../postman/specs/hc-notifications-service/openapi.yaml: hc-notifications-service
     - ../postman/specs/hc-analytics-service/openapi.yaml: hc-analytics-service
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+cloudResources:
+  collections:
+    ../postman/collections/hc-analytics-service: 52509354-70c42936-9f92-4ab9-8ea4-c3268dccf9b9
+    ../postman/collections/hc-appointments-service: 52509354-9ef24de8-0634-40d7-afef-2c466cc13ccd
+    ../postman/collections/hc-billing-service: 52509354-3d3a84d6-e15a-40e8-a4a9-5b13fc674bbd
+    ../postman/collections/hc-ehr-service: 52509354-2ce73592-a2c5-47df-8b69-b982f3a7d972
+    ../postman/collections/hc-lab-orders-service: 52509354-8ea2a435-8594-4980-8605-bacc875b68a7
+    ../postman/collections/hc-notifications-service: 52509354-898dff6b-7765-4e8d-8d5b-adb43af5ee01
+    ../postman/collections/hc-patients-service: 52509354-7bb35f07-dfe4-494a-9309-4df04b449322
+    ../postman/collections/hc-pharmacy-service: 52509354-25d14d5b-acd3-4396-ab66-400e9f567381
+  environments:
+    ../postman/environments/local.environment.yaml: 52509354-8dc4108b-d891-40aa-a29a-55e7e43308d1
+  specs:
+    ../postman/specs/hc-analytics-service/openapi.yaml: cff78889-e440-4c5b-907a-8997be2858dc
+    ../postman/specs/hc-appointments-service/openapi.yaml: 627a8d84-a796-4002-9f9c-cfcc7cd53cf7
+    ../postman/specs/hc-billing-service/openapi.yaml: d0e310f2-af08-46a0-bbec-b800992ece95
+    ../postman/specs/hc-ehr-service/openapi.yaml: 82ddc1c6-2055-4f79-aa29-d4343d3b3860
+    ../postman/specs/hc-lab-orders-service/openapi.yaml: 514886a7-852e-4592-a9d3-6ee16f639968
+    ../postman/specs/hc-patients-service/openapi.yaml: 117ad408-5b07-4f53-95e8-6e6a79f329af
+    ../postman/specs/hc-pharmacy-service/openapi.yaml: 1e73fa5f-2d30-4d33-aa0a-87dae9130424
+    ../postman/specs/hc-notifications-service/openapi.yaml: 8273d17e-614d-46e1-9955-bf95bfdd2086
