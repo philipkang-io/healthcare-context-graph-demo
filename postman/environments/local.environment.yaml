@@ -1,0 +1,42 @@
+name: local
+values:
+  - key: patientsBaseUrl
+    value: 'http://localhost:3001'
+    enabled: true
+    type: default
+    description: Base URL of hc-patients-service
+  - key: appointmentsBaseUrl
+    value: 'http://localhost:3002'
+    enabled: true
+    type: default
+    description: Base URL of hc-appointments-service
+  - key: ehrBaseUrl
+    value: 'http://localhost:3003'
+    enabled: true
+    type: default
+    description: Base URL of hc-ehr-service
+  - key: labOrdersBaseUrl
+    value: 'http://localhost:3004'
+    enabled: true
+    type: default
+    description: Base URL of hc-lab-orders-service
+  - key: pharmacyBaseUrl
+    value: 'http://localhost:3005'
+    enabled: true
+    type: default
+    description: Base URL of hc-pharmacy-service
+  - key: billingBaseUrl
+    value: 'http://localhost:3006'
+    enabled: true
+    type: default
+    description: Base URL of hc-billing-service
+  - key: notificationsBaseUrl
+    value: 'http://localhost:3007'
+    enabled: true
+    type: default
+    description: Base URL of hc-notifications-service
+  - key: analyticsBaseUrl
+    value: 'http://localhost:3008'
+    enabled: true
+    type: default
+    description: Base URL of hc-analytics-service

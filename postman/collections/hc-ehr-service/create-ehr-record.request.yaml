@@ -1,0 +1,30 @@
+$kind: http-request
+name: 'create ehr record :patient_id'
+method: POST
+url: '{{baseUrl}}/api/v2/ehr/:patient_id/records'
+order: 4000
+pathVariables:
+  - key: patient_id
+    value: pat-1001
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "type": "visit-note",
+      "note": "Follow-up visit; patient reports no issues.",
+      "allergies": ["penicillin"]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test('created record shape matches contract', () => {
+        const body = pm.response.json();
+        pm.expect(body.record_id).to.be.a('string');
+        pm.expect(body.type).to.eql('visit-note');
+        pm.expect(body.note).to.eql('Follow-up visit; patient reports no issues.');
+        pm.expect(body.allergies).to.be.an('array').that.includes('penicillin');
+      });

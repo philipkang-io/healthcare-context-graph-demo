@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'get prescription :prescription_id'
+method: GET
+url: '{{baseUrl}}/api/v2/prescriptions/:prescription_id'
+order: 2000
+pathVariables:
+  - key: prescription_id
+    value: rx-4001
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('body is seed prescription rx-4001', () => {
+        const body = pm.response.json();
+        pm.expect(body.prescription_id).to.eql('rx-4001');
+        pm.expect(body.patient_id).to.eql('pat-1001');
+        pm.expect(body.medication).to.be.a('string');
+        pm.expect(body.dose).to.be.a('string');
+        pm.expect(body.status).to.eql('issued');
+      });

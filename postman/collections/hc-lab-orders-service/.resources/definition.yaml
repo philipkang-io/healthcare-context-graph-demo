@@ -1,0 +1,11 @@
+$kind: collection
+name: hc-lab-orders-service
+description: >-
+  Runnable contract checks for hc-lab-orders-service (docs/ARCHITECTURE.md).
+  Ordered so the collection run passes on a fresh service start: seed reads,
+  error cases, then place order (captures the new order id), then submit
+  results. Seed lab order: lab-3001 (pat-1001).
+variables:
+  - key: baseUrl
+    value: '{{labOrdersBaseUrl}}'
+    description: Base URL of hc-lab-orders-service; resolved from the environment.

@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'get patient summary :patient_id'
+method: GET
+url: '{{baseUrl}}/api/v2/patients/:patient_id/summary'
+order: 6000
+pathVariables:
+  - key: patient_id
+    value: pat-1001
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('summary shape matches contract', () => {
+        const body = pm.response.json();
+        pm.expect(body.patient_id).to.eql('pat-1001');
+        pm.expect(body.display_name).to.eql('Ada Example');
+        pm.expect(body.status).to.eql('active');
+        pm.expect(['sms', 'voice', 'portal']).to.include(body.preferred_channel);
+        pm.expect(body.phone).to.be.a('string');
+      });

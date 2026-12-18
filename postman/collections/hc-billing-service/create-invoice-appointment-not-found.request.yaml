@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'create invoice (unknown appointment -> 404)'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices'
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1001",
+      "appointment_id": "apt-9999",
+      "amount_cents": 15000
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+      pm.test('error is appointment_not_found', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('appointment_not_found');
+        pm.expect(body.message).to.be.a('string');
+      });

@@ -1,3 +1,13 @@
 workspace:
   id: 03a91638-ee6a-4589-bee5-b7db2b7bc559
   name: Healthcare Context Graph Demo
+resourceNameMappings:
+  specs:
+    - ../postman/specs/hc-patients-service/openapi.yaml: hc-patients-service
+    - ../postman/specs/hc-appointments-service/openapi.yaml: hc-appointments-service
+    - ../postman/specs/hc-ehr-service/openapi.yaml: hc-ehr-service
+    - ../postman/specs/hc-lab-orders-service/openapi.yaml: hc-lab-orders-service
+    - ../postman/specs/hc-pharmacy-service/openapi.yaml: hc-pharmacy-service
+    - ../postman/specs/hc-billing-service/openapi.yaml: hc-billing-service
+    - ../postman/specs/hc-notifications-service/openapi.yaml: hc-notifications-service
+    - ../postman/specs/hc-analytics-service/openapi.yaml: hc-analytics-service

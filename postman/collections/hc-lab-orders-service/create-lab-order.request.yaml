@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'create lab order'
+method: POST
+url: '{{baseUrl}}/api/v2/lab-orders'
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1001",
+      "test_code": "CBC"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test('created lab order shape matches contract', () => {
+        const body = pm.response.json();
+        pm.expect(body.order_id).to.be.a('string');
+        pm.expect(body.patient_id).to.eql('pat-1001');
+        pm.expect(body.test_code).to.eql('CBC');
+        pm.expect(body.status).to.eql('ordered');
+        pm.collectionVariables.set('createdLabOrderId', body.order_id);
+      });

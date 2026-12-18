@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'preview notification'
+method: POST
+url: '{{baseUrl}}/api/v2/notifications/preview'
+order: 4000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1001",
+      "subject": "Appointment reminder"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('preview resolves channel and phone from patient summary', () => {
+        const body = pm.response.json();
+        pm.expect(['sms', 'voice', 'portal']).to.include(body.channel);
+        pm.expect(body.to_phone).to.eql('555-0101');
+        pm.expect(body.subject).to.eql('Appointment reminder');
+      });

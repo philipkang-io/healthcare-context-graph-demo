@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'create invoice'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices'
+order: 7000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1001",
+      "appointment_id": "apt-2001",
+      "amount_cents": 15000
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test('issued invoice shape matches contract', () => {
+        const body = pm.response.json();
+        pm.expect(body.invoice_id).to.be.a('string');
+        pm.expect(body.patient_id).to.eql('pat-1001');
+        pm.expect(body.appointment_id).to.eql('apt-2001');
+        pm.expect(body.amount_cents).to.eql(15000);
+        pm.expect(body.status).to.eql('issued');
+      });

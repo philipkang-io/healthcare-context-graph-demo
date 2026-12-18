@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'search patients'
+method: GET
+url: '{{baseUrl}}/api/v2/patients/search?q=ada'
+order: 2000
+queryParams:
+  - key: q
+    value: ada
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('results contain seed patient pat-1001', () => {
+        const body = pm.response.json();
+        pm.expect(body).to.be.an('object');
+        pm.expect(body.results).to.be.an('array');
+        pm.expect(body.total).to.be.a('number');
+        const hit = body.results.find((r) => r.patient_id === 'pat-1001');
+        pm.expect(hit, 'seed patient pat-1001 in results').to.exist;
+        pm.expect(hit.last_name).to.eql('Example');
+      });

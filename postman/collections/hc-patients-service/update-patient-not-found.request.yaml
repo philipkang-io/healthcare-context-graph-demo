@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'update patient (not found -> 404)'
+method: PATCH
+url: '{{baseUrl}}/api/v2/patients/:patient_id'
+order: 11000
+pathVariables:
+  - key: patient_id
+    value: pat-9999
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "inactive"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+      pm.test('error is patient_not_found', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('patient_not_found');
+        pm.expect(body.message).to.be.a('string');
+      });

@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'submit lab results :order_id'
+method: POST
+url: '{{baseUrl}}/api/v2/lab-orders/:order_id/results'
+order: 6000
+pathVariables:
+  - key: order_id
+    value: '{{createdLabOrderId}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "result_value": "5.4",
+      "unit": "mmol/L"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('lab order is resulted', () => {
+        const body = pm.response.json();
+        pm.expect(body.order_id).to.eql(pm.collectionVariables.get('createdLabOrderId'));
+        pm.expect(body.status).to.eql('resulted');
+      });

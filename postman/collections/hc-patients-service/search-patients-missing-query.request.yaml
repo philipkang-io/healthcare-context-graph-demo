@@ -1,0 +1,14 @@
+$kind: http-request
+name: 'search patients (missing q -> 400)'
+method: GET
+url: '{{baseUrl}}/api/v2/patients/search'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error is missing_query', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('missing_query');
+        pm.expect(body.message).to.be.a('string');
+      });

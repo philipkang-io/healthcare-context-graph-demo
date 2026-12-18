@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'create prescription'
+method: POST
+url: '{{baseUrl}}/api/v2/prescriptions'
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1001",
+      "medication": "amoxicillin",
+      "dose": "500mg"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test('issued prescription shape matches contract', () => {
+        const body = pm.response.json();
+        pm.expect(body.prescription_id).to.be.a('string');
+        pm.expect(body.patient_id).to.eql('pat-1001');
+        pm.expect(body.medication).to.eql('amoxicillin');
+        pm.expect(body.dose).to.eql('500mg');
+        pm.expect(body.status).to.eql('issued');
+      });

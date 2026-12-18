@@ -1,0 +1,11 @@
+$kind: collection
+name: hc-notifications-service
+description: >-
+  Runnable contract checks for hc-notifications-service (docs/ARCHITECTURE.md).
+  Ordered so the collection run passes on a fresh service start: 400 case,
+  list (always 200), then preview and its 404 case. With KAFKA_ENABLED=false
+  no event handlers run, so the list may be empty; assertions check shape only.
+variables:
+  - key: baseUrl
+    value: '{{notificationsBaseUrl}}'
+    description: Base URL of hc-notifications-service; resolved from the environment.
