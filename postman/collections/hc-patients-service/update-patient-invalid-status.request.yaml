@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'update patient (invalid status -> 400)'
+method: PATCH
+url: '{{baseUrl}}/api/v2/patients/:patient_id'
+order: 10500
+pathVariables:
+  - key: patient_id
+    value: pat-1002
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "banned"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error is validation_error', () => {
+        const body = pm.response.json();
+        pm.expect(body.error).to.eql('validation_error');
+        pm.expect(body.message).to.be.a('string');
+      });
