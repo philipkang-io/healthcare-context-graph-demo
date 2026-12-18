@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+.DS_Store
+.idea/
+.vscode/
+.hyperframes/
+.codegraph/
+work/
+assets/
+draft.mp4
+build plan.md
+.postman/local/

@@ -1,0 +1,16 @@
+{
+  "name": "appointments-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Appointment scheduling for the Healthcare Context Graph demo",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "axios": "^1.7.2",
+    "express": "^4.19.2",
+    "kafkajs": "^2.2.4"
+  }
+}

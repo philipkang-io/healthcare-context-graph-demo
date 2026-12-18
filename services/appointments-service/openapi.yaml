@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Appointments Service API
+  version: 1.0.0
+servers:
+  - url: http://appointments-service:3002
+paths:
+  /api/appointments/{appointment_id}:
+    get:
+      operationId: getAppointment
+      summary: Get an appointment
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Appointment

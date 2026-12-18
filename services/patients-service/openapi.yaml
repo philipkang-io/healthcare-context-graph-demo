@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Patients Service API
+  version: 1.0.0
+  description: Core patient API (synthetic data only).
+servers:
+  - url: http://patients-service:3001
+paths:
+  /api/patients/{patient_id}:
+    get:
+      operationId: getPatient
+      summary: Get a patient by ID
+      parameters:
+        - name: patient_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Patient found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Patient' }
+        '404':
+          description: Patient not found
+components:
+  schemas:
+    Patient:
+      type: object
+      required: [patient_id, first_name, last_name, date_of_birth]
+      properties:
+        patient_id: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        date_of_birth: { type: string, format: date }
