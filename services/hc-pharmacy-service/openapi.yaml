@@ -37,6 +37,7 @@ paths:
             schema:
               type: object
               required: [patient_id, medication, dose]
+              additionalProperties: false
               properties:
                 patient_id:
                   type: string
@@ -108,6 +109,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Prescription'
+        '400':
+          description: Invalid prescription_id format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: 'prescription_id must match ^[A-Za-z0-9_-]+$'
         '404':
           description: Prescription not found
           content:

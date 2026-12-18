@@ -37,6 +37,7 @@ paths:
             schema:
               type: object
               required: [patient_id, test_code]
+              additionalProperties: false
               properties:
                 patient_id:
                   type: string
@@ -96,6 +97,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LabOrder'
+        '400':
+          description: Invalid order_id format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: 'order_id must match ^[A-Za-z0-9_-]+$'
         '404':
           description: Lab order not found
           content:
@@ -124,6 +134,7 @@ paths:
             schema:
               type: object
               required: [result_value, unit]
+              additionalProperties: false
               properties:
                 result_value:
                   type: string
