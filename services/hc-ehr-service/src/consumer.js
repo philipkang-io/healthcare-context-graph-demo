@@ -2,15 +2,28 @@ const { Kafka } = require('kafkajs');
 
 const SERVICE_NAME = 'hc-ehr-service';
 
+// Accepts both payload shapes: contact_methods[] (new) or contact (current).
+function preferredChannel(patient) {
+  if (Array.isArray(patient.contact_methods)) {
+    const preferred = patient.contact_methods.find((method) => method && method.preferred);
+    if (!preferred) {
+      return null;
+    }
+    return preferred.type === 'phone' ? 'voice' : preferred.type;
+  }
+  return patient.contact ? patient.contact.preferred_channel : null;
+}
+
 function toCachedDemographics(patient) {
-  if (!patient || !patient.patient_id) {
+  const patientId = patient && (patient.id || patient.patient_id);
+  if (!patientId) {
     return null;
   }
   return {
-    patient_id: patient.patient_id,
+    patient_id: patientId,
     display_name: `${patient.first_name} ${patient.last_name}`,
     status: patient.status,
-    preferred_channel: patient.contact ? patient.contact.preferred_channel : null,
+    preferred_channel: preferredChannel(patient),
     updated_at: patient.updated_at || null,
   };
 }

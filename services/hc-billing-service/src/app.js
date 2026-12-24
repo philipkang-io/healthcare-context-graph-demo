@@ -72,6 +72,14 @@ function createApp(deps = {}) {
     });
   }
 
+  // The invoice is already stored when we publish, so a publish failure is logged
+  // (topic + invoice id only) and the request still succeeds.
+  function logPublishFailure(topic, invoiceId) {
+    return (err) => {
+      console.error(`[${SERVICE_NAME}] failed to publish ${topic} for invoice ${invoiceId}: ${err.message}`);
+    };
+  }
+
   app.get('/health', (req, res) => {
     res.status(200).json({ status: 'ok', service: SERVICE_NAME });
   });
@@ -141,8 +149,9 @@ function createApp(deps = {}) {
           }),
         },
       ],
-    });
-    await publishAudit('invoice', invoice.invoice_id, 'create');
+    }).catch(logPublishFailure('invoice.issued', invoice.invoice_id));
+    await publishAudit('invoice', invoice.invoice_id, 'create')
+      .catch(logPublishFailure('audit.event', invoice.invoice_id));
     return res.status(201).json(invoice);
   });
 

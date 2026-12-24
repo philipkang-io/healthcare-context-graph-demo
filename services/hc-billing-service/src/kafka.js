@@ -35,7 +35,11 @@ function createProducer(options = {}) {
         throw new Error(`unknown topic: ${message.topic}`);
       }
       if (!connectPromise) {
-        connectPromise = producer.connect();
+        // Drop a failed connect so the next publish tries again.
+        connectPromise = producer.connect().catch((err) => {
+          connectPromise = null;
+          throw err;
+        });
       }
       await connectPromise;
       if (message.topic === 'invoice.issued') {

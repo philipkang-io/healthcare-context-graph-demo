@@ -87,6 +87,8 @@ Publishes: appointment.booked, appointment.cancelled, audit.event. Consumes: not
 - `POST /api/v2/ehr/:patient_id/records` body `{type, note, allergies?}` -> 201 record; validates patient via summary call. Publishes `audit.event`.
 Consumes: `patient.created`, `patient.updated` (maintain a local demographics cache). Publishes: audit.event.
 
+The consumer accepts both patient payload shapes: id from `id` or `patient_id`; channel from the `preferred` entry of `contact_methods[]` (`phone` is cached as `voice`; no preferred entry -> `null`), else from `contact.preferred_channel`. This lets the consumer ship before the breaking change below.
+
 ### hc-lab-orders-service (calls patients `GET /api/v2/patients/:patient_id`; ehr `GET /api/v2/ehr/:patient_id/records`)
 - `POST /api/v2/lab-orders` body `{patient_id, test_code}` -> verify patient + fetch ehr records -> 201 `{order_id, patient_id, test_code, status:"ordered"}`. Publishes `audit.event`.
 - `GET /api/v2/lab-orders/:order_id` -> 200 / 404 `lab_order_not_found`.
@@ -99,6 +101,8 @@ Consumes: `patient.created`, `patient.updated` (maintain a local demographics ca
 ### hc-billing-service (calls patients `GET /api/v2/patients/:patient_id/summary`; appointments `GET /api/v2/appointments/:appointment_id`)
 - `POST /api/v2/invoices` body `{patient_id, appointment_id, amount_cents}` -> verify patient + appointment (404 `appointment_not_found`; appointment of a different patient -> 409 `appointment_patient_mismatch`) -> 201 `{invoice_id, patient_id, appointment_id, amount_cents, status:"issued"}`. Publishes `invoice.issued` + `audit.event`.
 - `GET /api/v2/invoices/:invoice_id` -> 200 / 404 `invoice_not_found`.
+
+If publishing fails, the stored invoice is kept and `POST` still returns 201 (a 5xx would invite retries and duplicate invoices). Each failure is logged with topic and invoice id; a failed `invoice.issued` does not stop the `audit.event` attempt. The event is not redelivered. A failed producer connect is retried on the next publish.
 
 ### hc-notifications-service (calls patients `GET /api/v2/patients/:patient_id/summary`)
 - `GET /api/v2/notifications?patient_id=` -> 200 `{"notifications":[{notification_id,patient_id,channel,subject,topic}]}`; 400 `missing_patient_id`.
