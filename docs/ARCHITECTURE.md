@@ -101,13 +101,17 @@ The consumer accepts both patient payload shapes: id from `id` or `patient_id`; 
 ### hc-billing-service (calls patients `GET /api/v2/patients/:patient_id/summary`; appointments `GET /api/v2/appointments/:appointment_id`)
 - `POST /api/v2/invoices` body `{patient_id, appointment_id, amount_cents}` -> verify patient + appointment (404 `appointment_not_found`; appointment of a different patient -> 409 `appointment_patient_mismatch`) -> 201 `{invoice_id, patient_id, appointment_id, amount_cents, status:"issued"}`. Publishes `invoice.issued` + `audit.event`.
 - `GET /api/v2/invoices/:invoice_id` -> 200 / 404 `invoice_not_found`.
+- `GET /api/v2/invoices/:invoice_id/review` -> 200 `{invoice, patient:{patient_id,display_name,status}, appointment}` (no contact details); 404 `invoice_not_found|patient_not_found|appointment_not_found`; 502 `upstream_unavailable`. No authentication.
+- `POST /api/v2/invoices/:invoice_id/approve` -> 200 invoice with `status:"approved"`; 404 `invoice_not_found`; 409 `already_reviewed` (already approved or denied). Publishes `invoice.approved` + `audit.event` (action `approve`).
+- `POST /api/v2/invoices/:invoice_id/deny` body `{reason}` (non-blank string, max 500) -> 200 invoice with `status:"denied"` and `denial_reason`; 400 `validation_error`; 404; 409 as above. Publishes `invoice.denied` + `audit.event` (action `deny`). The reason is not put in any event.
+- Approve and deny call no upstream service and have no authentication. Event data: `{invoice_id,patient_id,appointment_id,amount_cents,status}`. If the decision event cannot be published, the decision is kept and the 200 body carries `notification_warning`.
 
 If publishing fails, the stored invoice is kept and `POST` still returns 201 (a 5xx would invite retries and duplicate invoices). Each failure is logged with topic and invoice id; a failed `invoice.issued` does not stop the `audit.event` attempt. The event is not redelivered. A failed producer connect is retried on the next publish.
 
 ### hc-notifications-service (calls patients `GET /api/v2/patients/:patient_id/summary`)
 - `GET /api/v2/notifications?patient_id=` -> 200 `{"notifications":[{notification_id,patient_id,channel,subject,topic}]}`; 400 `missing_patient_id`.
 - `POST /api/v2/notifications/preview` body `{patient_id, subject}` -> looks up summary -> 200 `{channel, to_phone, subject}` (404 `patient_not_found`). (HTTP path for the collection to exercise the patients call.)
-Consumes: `appointment.booked`, `lab.result.available`, `invoice.issued`, `prescription.issued` (each handler looks up patient summary, stores a notification). Publishes: nothing.
+Consumes: `appointment.booked`, `lab.result.available`, `invoice.issued`, `invoice.approved`, `invoice.denied`, `prescription.issued` (each handler looks up patient summary, stores a notification). Publishes: nothing.
 
 ### hc-analytics-service
 - `GET /api/v2/analytics/summary` -> 200 `{"patients_created":n,"patients_updated":n,"audit_events":n}`.
@@ -125,6 +129,8 @@ Consumes: `patient.created`, `patient.updated`, `audit.event`. Publishes: nothin
 | lab.result.available | hc-lab-orders | hc-notifications |
 | prescription.issued | hc-pharmacy | hc-notifications |
 | invoice.issued | hc-billing | hc-notifications |
+| invoice.approved | hc-billing | hc-notifications |
+| invoice.denied | hc-billing | hc-notifications |
 
 ## Sync dependency graph (Hop 1 / Hop 2 for patients GET /api/v2/patients/:patient_id)
 

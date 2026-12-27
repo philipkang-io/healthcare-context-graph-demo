@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'create invoice to deny'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices'
+order: 7000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1001",
+      "appointment_id": "apt-2001",
+      "amount_cents": 13000
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (String(pm.variables.get('expectOutage')) === 'true') {
+        // Creating needs the upstreams. Only the reason check runs.
+        pm.collectionVariables.set('denyInvoiceId', 'inv-5001');
+        pm.execution.skipRequest();
+      }
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('denyInvoiceId', pm.response.json().invoice_id);

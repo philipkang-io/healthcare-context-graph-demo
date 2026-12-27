@@ -1,0 +1,10 @@
+$kind: http-request
+name: 'approve again -> 409'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices/{{approveInvoiceId}}/approve'
+order: 5000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 409', () => pm.response.to.have.status(409));
+      pm.test('error is already_reviewed', () => pm.expect(pm.response.json().error).to.eql('already_reviewed'));

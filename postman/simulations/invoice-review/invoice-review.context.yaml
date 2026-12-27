@@ -1,0 +1,108 @@
+# Simulation context — invoice-review
+#
+# Generated 2026-12-27.
+#
+# What is believed to be true about the services this simulation stands in for,
+# and what each belief rests on. A `null` is something nobody has established
+# yet.
+#
+# Written from a fixed template and never recreated. How to read it, and how to
+# write a run back into it, is in the api-simulation skill
+# (skills/api-simulation/reference/context_file.md).
+
+simulation: "invoice-review"
+generated: "2026-12-27"
+
+# What this simulation stands in for and what work it unblocks. Both need
+# hindsight, so they are the last thing to write. The members it serves, their
+# route keys and the hosts they answer for are in the .sim.yaml beside this file.
+purpose:
+  stands_in_for: hc-patients-service (summary route) and hc-appointments-service (get appointment)
+  unblocks: Building and testing invoice review, approve and deny in hc-billing-service without the real upstreams
+
+# What the code relies on about a dependency's behaviour — one claim per entry,
+# each { id, status, claim, reason, verification, source, updated_at }.
+#
+#   status        supported     evidence supports it, within a stated scope
+#                 contradicted  evidence gives a counterexample
+#                 unknown       available evidence cannot establish or reject it
+#                 conflicting   applicable sources disagree
+#
+#   reason        why the evidence adds up to that status
+#   verification  what was checked and what it showed — a contract read, a
+#                 request made and its response, a handler inspected. Name what
+#                 is still planned or blocked, and what has gone stale and why.
+#   source        where to go to re-check it: a file and line range, a run, a
+#                 published contract. A claim with nothing to point at is
+#                 `unknown`.
+#   updated_at    the day this entry was last written, YYYY-MM-DD. Set it when
+#                 you add a claim and again whenever you change one, so a claim
+#                 nobody has touched in months is visible as such.
+#
+# A claim is about the dependency, not about the simulation — what the caller
+# is taken to be, which plan or permission is assumed, the order calls go in,
+# what gets retried, the shape of the data.
+#
+#   - id: charges-idempotent-for-24h
+#     status: supported
+#     claim: Payments treats a repeated Idempotency-Key as the same charge for
+#       24 hours. Beyond that it is a new charge.
+#     reason: The contract guarantees it for that window, and a run inside the
+#       window agreed. The 24-hour boundary itself is untested.
+#     verification: Read the provider's API reference for POST /charges, then
+#       sent the same key twice 10 minutes apart and got the first charge id
+#       back both times.
+#     source: the provider's API reference for POST /charges; runs/idempotency-001
+#     updated_at: "2026-12-27"
+assumptions:
+  - id: upstream-response-shapes
+    status: supported
+    claim: "Billing needs patient_id, display_name and status from the summary, and the appointment record as returned."
+    reason: "The real services returned them."
+    verification: "scripts/run-collections.sh, hc-invoice-review 5/5 against real services; 23/23 on 2026-12-27 after approve and deny were added."
+    source: "services/hc-billing-service/src/app.js"
+    updated_at: "2026-12-27"
+  - id: upstream-errors
+    status: supported
+    claim: "An upstream 500 on review becomes 502 upstream_unavailable; a 404 keeps its not_found code."
+    reason: "Unit tests cover both; the simulation covers 500."
+    verification: "Simulation outage run 3/3, then 14/14 on 2026-12-27 with approve and deny; unit tests in review.test.js."
+    source: "services/hc-billing-service/test/review.test.js"
+    updated_at: "2026-12-27"
+  - id: upstream-hang
+    status: unknown
+    claim: "A hanging upstream is bounded."
+    reason: "The billing clients set no timeout."
+    verification: "Not exercised."
+    source: "services/hc-billing-service/src/clients"
+    updated_at: "2026-12-27"
+  - id: decisions-need-no-upstream
+    status: supported
+    claim: "Approve and deny call neither patients nor appointments, so they work while both are down."
+    reason: "The handlers use only the stored invoice, and no decision request reached a stand-in."
+    verification: "Healthy run: 8 stand-in requests, all from create and review. Outage run: approve 200, repeat 409, and the only stand-in request was the review's (500). decision.test.js asserts no client call."
+    source: "services/hc-billing-service/src/app.js; .run/invoice-review-simulation-*.ndjson"
+    updated_at: "2026-12-27"
+  - id: notifications-handles-decision-events
+    status: supported
+    claim: "hc-notifications-service turns one invoice.approved or invoice.denied event into one patient notification."
+    reason: "Billing's published messages were handed to the real consumer handlers. Held without a broker only."
+    verification: "test/invoice-decision-notification.test.js, 2/2."
+    source: "services/hc-notifications-service/src/consumer.js"
+    updated_at: "2026-12-27"
+  - id: decision-events-delivered-by-broker
+    status: unknown
+    claim: "The decision events are delivered through a real Kafka broker, including creation of the two new topics."
+    reason: "Not exercised; the simulation covers HTTP only."
+    verification: "Runs use KAFKA_ENABLED=false. Needs a broker."
+    source: "services/hc-billing-service/src/kafka.js"
+    updated_at: "2026-12-27"
+
+# What the claims above were written against: { id, date, commit, cli }, from
+# `git rev-parse HEAD` and `postman --version`. Append an entry when either
+# differs, and say so when the tree is dirty — a sha alone reads as a clean
+# checkout. A claim carried over from an older fingerprint is one nothing has
+# re-checked since.
+fingerprints:
+  - { id: act4-agent-a, date: "2026-12-27", commit: "2c85267 (tree dirty)", cli: "1.98.0" }
+  - { id: act4-approve-deny, date: "2026-12-27", commit: "2c85267 (tree dirty)", cli: "1.98.0" }

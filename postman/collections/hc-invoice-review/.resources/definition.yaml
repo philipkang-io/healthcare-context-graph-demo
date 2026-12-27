@@ -1,0 +1,21 @@
+$kind: collection
+name: hc-invoice-review
+description: >-
+  Invoice review on hc-billing-service (docs/ARCHITECTURE.md): review, approve
+  and deny. Seed invoice inv-5001 is only read on a normal run; decisions are
+  made on invoices the run creates. Run against real services, or against the
+  simulation with scripts/run-invoice-review-simulation.sh (--env-var
+  expectOutage=true there expects 502 on review; decisions still work, on
+  inv-5001, so restart billing before running it again).
+  Contract: spec "hc-billing-service invoice review"
+  (d6e3a52f-83e7-493d-8ffc-f503691c6637). Stand-ins: simulation
+  "invoice-review". Results 2026-12-26: real services 23/23; simulation healthy
+  23/23, outage 14/14 (review 502, no upstream call from approve or deny).
+  Not covered here: patient notification delivery (runs use
+  KAFKA_ENABLED=false; covered by test/invoice-decision-notification.test.js
+  without a broker). Open: billing has no upstream timeout and no
+  authentication, so anyone who can reach it can approve or deny.
+variables:
+  - key: baseUrl
+    value: '{{billingBaseUrl}}'
+    description: Base URL of hc-billing-service; resolved from the environment.

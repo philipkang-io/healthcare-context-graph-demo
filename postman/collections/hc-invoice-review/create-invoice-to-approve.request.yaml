@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'create invoice to approve'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices'
+order: 3000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "patient_id": "pat-1001",
+      "appointment_id": "apt-2001",
+      "amount_cents": 12000
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (String(pm.variables.get('expectOutage')) === 'true') {
+        // Creating needs the upstreams. Decisions do not, so use the seed.
+        pm.collectionVariables.set('approveInvoiceId', 'inv-5001');
+        pm.execution.skipRequest();
+      }
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('approveInvoiceId', pm.response.json().invoice_id);

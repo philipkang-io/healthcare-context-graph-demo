@@ -1,0 +1,12 @@
+version: 1
+id: 599fb6a5-e127-41eb-9817-2e5ba8261b3c
+name: hc-billing-patients
+slug: hc-billing-patients
+protocol: http
+port: 4508
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true
+origin: http://hc-patients-service:3001
+interceptRequests: true

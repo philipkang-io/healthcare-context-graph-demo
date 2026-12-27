@@ -30,7 +30,7 @@ function createProducer(options = {}) {
 
   return {
     async send(message) {
-      const knownTopics = ['invoice.issued', 'audit.event'];
+      const knownTopics = ['invoice.issued', 'invoice.approved', 'invoice.denied', 'audit.event'];
       if (!knownTopics.includes(message.topic)) {
         throw new Error(`unknown topic: ${message.topic}`);
       }
@@ -44,6 +44,12 @@ function createProducer(options = {}) {
       await connectPromise;
       if (message.topic === 'invoice.issued') {
         return producer.send({ topic: 'invoice.issued', messages: message.messages });
+      }
+      if (message.topic === 'invoice.approved') {
+        return producer.send({ topic: 'invoice.approved', messages: message.messages });
+      }
+      if (message.topic === 'invoice.denied') {
+        return producer.send({ topic: 'invoice.denied', messages: message.messages });
       }
       return producer.send({ topic: 'audit.event', messages: message.messages });
     },

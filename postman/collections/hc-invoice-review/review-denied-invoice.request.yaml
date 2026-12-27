@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'review the denied invoice'
+method: GET
+url: '{{baseUrl}}/api/v2/invoices/{{denyInvoiceId}}/review'
+order: 10000
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (String(pm.variables.get('expectOutage')) === 'true') pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('review shows the decision', () => {
+        const invoice = pm.response.json().invoice;
+        pm.expect(invoice.status).to.eql('denied');
+        pm.expect(invoice.denial_reason).to.eql('Duplicate charge');
+      });

@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'review invoice'
+method: GET
+url: '{{baseUrl}}/api/v2/invoices/inv-5001/review'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      if (String(pm.variables.get('expectOutage')) === 'true') {
+        pm.test('upstream outage returns 502', () => {
+          pm.response.to.have.status(502);
+          pm.expect(pm.response.json().error).to.eql('upstream_unavailable');
+        });
+        return;
+      }
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('shows invoice, patient and appointment', () => {
+        const body = pm.response.json();
+        pm.expect(body.invoice.invoice_id).to.eql('inv-5001');
+        pm.expect(body.patient.display_name).to.eql('Ada Example');
+        pm.expect(body.appointment.appointment_id).to.eql('apt-2001');
+      });
+      pm.test('no patient contact details', () => {
+        pm.expect(pm.response.json().patient).to.not.have.any.keys('phone', 'preferred_channel');
+      });

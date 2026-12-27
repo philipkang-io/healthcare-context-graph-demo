@@ -1,0 +1,12 @@
+version: 1
+id: 51787406-f3ca-4117-be3a-2930f25e7c6c
+name: hc-billing-appointments
+slug: hc-billing-appointments
+protocol: http
+port: 4509
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true
+origin: http://hc-appointments-service:3002
+interceptRequests: true

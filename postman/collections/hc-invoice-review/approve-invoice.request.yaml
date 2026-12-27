@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'approve invoice'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices/{{approveInvoiceId}}/approve'
+order: 4000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('invoice is approved', () => {
+        const body = pm.response.json();
+        pm.expect(body.invoice_id).to.eql(pm.collectionVariables.get('approveInvoiceId'));
+        pm.expect(body.status).to.eql('approved');
+      });
+      pm.test('patient notification was not dropped', () => pm.expect(pm.response.json()).to.not.have.property('notification_warning'));

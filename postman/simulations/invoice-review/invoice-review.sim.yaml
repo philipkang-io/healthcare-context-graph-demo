@@ -1,0 +1,21 @@
+id: 01a2b59c-1b37-72a8-a52e-66ec573c774d
+simulation: invoice-review
+routing: path
+context: ./invoice-review.context.yaml
+mocks:
+  - id: 599fb6a5-e127-41eb-9817-2e5ba8261b3c
+    name: hc-billing-patients
+    routeKey: hc-billing-patients
+    origin:
+      - hc-patients-service
+    path: postman/mocks/hc-billing-patients
+    scenarios:
+      - path: postman/mocks/hc-billing-patients/default.js
+  - id: 51787406-f3ca-4117-be3a-2930f25e7c6c
+    name: hc-billing-appointments
+    routeKey: hc-billing-appointments
+    origin:
+      - hc-appointments-service
+    path: postman/mocks/hc-billing-appointments
+    scenarios:
+      - path: postman/mocks/hc-billing-appointments/default.js

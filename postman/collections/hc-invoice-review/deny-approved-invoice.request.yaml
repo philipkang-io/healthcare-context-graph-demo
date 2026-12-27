@@ -1,0 +1,19 @@
+$kind: http-request
+name: 'deny an approved invoice -> 409'
+method: POST
+url: '{{baseUrl}}/api/v2/invoices/{{approveInvoiceId}}/deny'
+order: 6000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Duplicate charge"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 409', () => pm.response.to.have.status(409));
+      pm.test('error is already_reviewed', () => pm.expect(pm.response.json().error).to.eql('already_reviewed'));

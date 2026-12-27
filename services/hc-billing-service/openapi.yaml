@@ -136,8 +136,222 @@ paths:
               example:
                 error: invoice_not_found
                 message: Invoice inv-9999 not found
+  /api/v2/invoices/{invoice_id}/review:
+    get:
+      summary: Review an invoice with its patient and appointment
+      operationId: reviewInvoice
+      description: >-
+        Looks up the patient summary and the appointment. Patient contact details are not returned.
+      parameters:
+        - name: invoice_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: inv-5001
+      responses:
+        '200':
+          description: Invoice with patient and appointment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceReview'
+        '400':
+          description: Invalid invoice_id format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: 'invoice_id must match ^[A-Za-z0-9_-]+$'
+        '404':
+          description: invoice_not_found, patient_not_found or appointment_not_found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: invoice_not_found
+                message: Invoice inv-9999 not found
+        '502':
+          description: An upstream service is unreachable or returned an error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: upstream_unavailable
+                message: An upstream service is unavailable
+  /api/v2/invoices/{invoice_id}/approve:
+    post:
+      summary: Approve an issued invoice
+      operationId: approveInvoice
+      description: >-
+        Moves an issued invoice to approved and publishes invoice.approved
+        (hc-notifications-service notifies the patient) and audit.event. Calls
+        no upstream service. No authentication.
+      parameters:
+        - name: invoice_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: inv-5001
+      responses:
+        '200':
+          description: Invoice approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceDecision'
+              example:
+                invoice_id: inv-5001
+                patient_id: pat-1001
+                appointment_id: apt-2001
+                amount_cents: 15000
+                status: approved
+        '400':
+          description: Invalid invoice_id format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: 'invoice_id must match ^[A-Za-z0-9_-]+$'
+        '404':
+          description: Invoice not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: invoice_not_found
+                message: Invoice inv-9999 not found
+        '409':
+          description: The invoice has already been approved or denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: already_reviewed
+                message: Invoice inv-5001 is already approved
+  /api/v2/invoices/{invoice_id}/deny:
+    post:
+      summary: Deny an issued invoice
+      operationId: denyInvoice
+      description: >-
+        Moves an issued invoice to denied and publishes invoice.denied
+        (hc-notifications-service notifies the patient) and audit.event. The
+        reason is kept on the invoice and is not put in any event. Calls no
+        upstream service. No authentication.
+      parameters:
+        - name: invoice_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: inv-5001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  pattern: '\S'
+                  example: Duplicate charge
+      responses:
+        '200':
+          description: Invoice denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceDecision'
+              example:
+                invoice_id: inv-5001
+                patient_id: pat-1001
+                appointment_id: apt-2001
+                amount_cents: 15000
+                status: denied
+                denial_reason: Duplicate charge
+        '400':
+          description: Invalid invoice_id, missing or invalid reason, or a body that is not JSON (invalid_json)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: reason must be a non-blank string of at most 500 characters
+        '404':
+          description: Invoice not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: invoice_not_found
+                message: Invoice inv-9999 not found
+        '409':
+          description: The invoice has already been approved or denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: already_reviewed
+                message: Invoice inv-5001 is already denied
+        '413':
+          description: Request body exceeds the 32kb limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: payload_too_large
+                message: Request body exceeds the 32kb limit
 components:
   schemas:
+    InvoiceDecision:
+      allOf:
+        - $ref: '#/components/schemas/Invoice'
+        - type: object
+          properties:
+            notification_warning:
+              type: string
+              description: >-
+                Present only when the decision was saved but its event could not
+                be published, so the patient is not notified.
+    InvoiceReview:
+      type: object
+      required: [invoice, patient, appointment]
+      properties:
+        invoice:
+          $ref: '#/components/schemas/Invoice'
+        patient:
+          type: object
+          required: [patient_id, display_name, status]
+          properties:
+            patient_id: { type: string, example: pat-1001 }
+            display_name: { type: string, example: Ada Example }
+            status: { type: string, enum: [active, inactive] }
+        appointment:
+          type: object
+          required: [appointment_id, patient_id, start_time, reason, status]
+          properties:
+            appointment_id: { type: string, example: apt-2001 }
+            patient_id: { type: string, example: pat-1001 }
+            start_time: { type: string, format: date-time }
+            reason: { type: string, example: Annual checkup }
+            status: { type: string, enum: [booked, cancelled] }
     Invoice:
       type: object
       required: [invoice_id, patient_id, appointment_id, amount_cents, status]
@@ -157,8 +371,12 @@ components:
           example: 15000
         status:
           type: string
-          enum: [issued]
+          enum: [issued, approved, denied]
           example: issued
+        denial_reason:
+          type: string
+          description: Present on denied invoices.
+          example: Duplicate charge
     Error:
       type: object
       required: [error, message]

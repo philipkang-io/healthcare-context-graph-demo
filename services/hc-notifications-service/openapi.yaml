@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: hc-notifications-service
   version: 1.0.0
-  description: "Patient notifications. Consumes appointment.booked, lab.result.available, invoice.issued and prescription.issued; looks up contact preferences via hc-patients-service."
+  description: "Patient notifications. Consumes appointment.booked, lab.result.available, invoice.issued, invoice.approved, invoice.denied and prescription.issued; looks up contact preferences via hc-patients-service."
 servers:
   - url: http://hc-notifications-service:3007
   - url: https://notifications.staging.hc-platform.example.com
@@ -147,7 +147,7 @@ components:
           example: "Appointment booked: apt-2001"
         topic:
           type: string
-          enum: [appointment.booked, lab.result.available, invoice.issued, prescription.issued]
+          enum: [appointment.booked, lab.result.available, invoice.issued, invoice.approved, invoice.denied, prescription.issued]
           example: appointment.booked
     Error:
       type: object

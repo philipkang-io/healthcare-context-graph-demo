@@ -57,12 +57,14 @@ function createHandlers(deps) {
     'appointment.booked': handle('appointment.booked', (data) => `Appointment booked: ${data.appointment_id}`),
     'lab.result.available': handle('lab.result.available', (data) => `Lab result available: ${data.order_id}`),
     'invoice.issued': handle('invoice.issued', (data) => `Invoice issued: ${data.invoice_id}`),
+    'invoice.approved': handle('invoice.approved', (data) => `Invoice approved: ${data.invoice_id}`),
+    'invoice.denied': handle('invoice.denied', (data) => `Invoice denied: ${data.invoice_id}`),
     'prescription.issued': handle('prescription.issued', (data) => `Prescription issued: ${data.prescription_id}`),
   };
 }
 
 /**
- * Start the Kafka consumer for the four topics this service consumes.
+ * Start the Kafka consumer for the topics this service consumes.
  * Returns null when KAFKA_ENABLED=false (consumers must not start).
  */
 async function startConsumer(deps, options = {}) {
@@ -88,6 +90,8 @@ async function startConsumer(deps, options = {}) {
   await consumer.subscribe({ topic: 'lab.result.available' });
   await consumer.subscribe({ topic: 'invoice.issued' });
   await consumer.subscribe({ topic: 'prescription.issued' });
+  await consumer.subscribe({ topic: 'invoice.approved' });
+  await consumer.subscribe({ topic: 'invoice.denied' });
 
   await consumer.run({
     async eachMessage({ topic, partition, message }) {
