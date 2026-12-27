@@ -10,13 +10,13 @@ Extends `DEMO_SCRIPT.md`. All data is fictional.
 |---|---|---|
 | 1 | Find what a change breaks | Built. Rehearsed 2026-12-26. Run notes are in the appendix |
 | 2 | Fix the silent break and test it | Built on `act2/ehr-accepts-both-patient-shapes`. Rehearsed 2026-12-26 (4 fail, then 5 pass, clean reset). No CI run |
-| 3 | Confirm contact updates, survive an outage (video #5) | **Planned.** Not built |
+| 3 | Confirm contact updates, survive an outage (video #5) | Built on `act3/contact-change-confirmation`. Simulation runs rehearsed 2026-12-26. Collection `hc-contact-confirmation` is in the workspace. No CI run |
 | 4 | Second agent extends invoice review (video #6) | **Planned.** Not built. Run order and results unverified |
 
 Core meeting: Acts 1 and 2. Follow-ons: Acts 3 and 4.
-**Don't merge the Act 2 branch into `main`.** `main` is the "before" state; with the fix merged, PR #1 no longer breaks EHR.
+**Don't merge the Act 2 or Act 3 branches into `main`.** `main` is the "before" state; with the fix merged, PR #1 no longer breaks EHR.
 
-Act 2 test results were observed locally. Every "Expect" line in Acts 3-4 is the design target, not an observed result.
+Act 2 and Act 3 results were observed locally. Every "Expect" line in Act 4 is the design target, not an observed result.
 
 ## Audience
 
@@ -153,7 +153,7 @@ git switch main
 
 Value: a consumer break is caught before merge instead of in production.
 
-## Act 3: change a feature and test an outage (planned, video #5)
+## Act 3: change a feature and test an outage (video #5)
 
 Design:
 - `PATCH /api/v2/patients/{patient_id}` already updates phone and channel. Add a confirmation when `contact` changes.
@@ -161,19 +161,64 @@ Design:
 - Retry up to 3 times on 500, 429 and network errors. No retry on 400.
 - If it still fails, keep the update and return 200 with `confirmation_warning`.
 - Repeat of a successful update sends nothing. Repeat after a failure sends only the confirmation.
+- A `PATCH` that changes nothing publishes no events.
+- 502, 503 and 504 are not retried.
 
-Prompt:
-> Add a confirmation when a patient's contact details change in hc-patients-service. Use the Context Graph to check hc-notifications-service and existing dependencies, tell me about any dependency cycle before writing code, then build against a local simulation and save the tests to the workspace in a new collection.
+**Live: show the built branch.** Don't build it in the meeting. Ports 3001 and 4010 must be free.
 
-Expect:
-- The graph shows Notifications already calls Patients, so this creates a two-way service dependency.
-- Happy-path run passes; outage run returns 200 with a warning.
+### 3.1 The dependency cycle
+Prompt (Tab 1):
+> In the healthcare-context-graph-demo repo, which HTTP dependencies exist between hc-patients-service and hc-notifications-service, in both directions? If hc-patients-service started calling hc-notifications-service, would that create a dependency cycle?
+
+Expect (about 25 s): Notifications already calls Patients, so this makes a two-way dependency. The graph recommends an event instead.
 
 Say: "We chose a direct call to get an immediate result. An event is the looser option. The point is you decide that before the code exists."
 
+The answer describes `main`, where Patients does not call Notifications yet.
+
+### 3.2 Notifications healthy
+Tab 2:
+
+```sh
+git switch act3/contact-change-confirmation
+bash scripts/run-contact-simulation.sh
+```
+
+Expect: 7 assertions, 0 failed, then `1 201`.
+
+Say: "Two identical changes, one confirmation. The patient isn't messaged twice."
+
+### 3.3 Notifications down
+
+```sh
+bash scripts/run-contact-simulation.sh outage
+```
+
+Expect: 7 assertions, 0 failed, then `8 500`: two requests, 4 attempts each. The passing assertions mean the warning appeared.
+
+Say: "Notifications is down, the update isn't lost, and the caller is told."
+
 Also say: "These checks ran against stand-ins. They show behavior, not proof that the real integration works."
 
+In both runs, `confirmation recorded once` prints with no result. It needs the real service and is skipped.
+
+Then reset:
+
+```sh
+git switch main
+```
+
+**If asked**
+- "What about a 503?" It is not retried. The design covers 500, 429 and network errors.
+- "Can a patient get two confirmations?" Yes, if one times out after it was recorded. There is no idempotency key.
+- "What if it hangs?" The request took 9.5 s before returning the warning.
+
 Don't claim: patient-only access control. The repo has no authentication.
+
+### Recording video #5 (building it live)
+Run this on a new branch from `main`. It has not been rehearsed as a single prompt, and it would save a second copy of the collection to the workspace.
+
+> Add a confirmation when a patient's contact details change in hc-patients-service. Use the Context Graph to check hc-notifications-service and existing dependencies, tell me about any dependency cycle before writing code, then build against a local simulation and save the tests to the workspace in a new collection.
 
 ## Act 4: hand off between agents (planned, video #6)
 
