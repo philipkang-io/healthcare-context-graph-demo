@@ -10,7 +10,7 @@ Extends `DEMO_SCRIPT.md`. All data is fictional.
 |---|---|---|
 | 1 | Find what a change breaks | Built. Rehearsed 2026-12-26. Run notes are in the appendix |
 | 2 | Fix the silent break and test it | Built on `act2/ehr-accepts-both-patient-shapes`. Rehearsed 2026-12-26 (4 fail, then 5 pass, clean reset). No CI run |
-| 3 | Confirm contact updates, survive an outage (video #5) | Built on `act3/contact-change-confirmation`. Simulation runs rehearsed 2026-12-26. Collection `hc-contact-confirmation` is in the workspace. No CI run |
+| 3 | Confirm contact updates, survive an outage (video #5) | Built on `act3/contact-change-confirmation`. Rehearsed 2026-12-26 (3.1 to 3.3). Collection `hc-contact-confirmation` is in the workspace. No CI run |
 | 4 | Second agent extends invoice review (video #6) | **Planned.** Not built. Run order and results unverified |
 
 Core meeting: Acts 1 and 2. Follow-ons: Acts 3 and 4.
@@ -168,9 +168,11 @@ Design:
 
 ### 3.1 The dependency cycle
 Prompt (Tab 1):
-> In the healthcare-context-graph-demo repo, which HTTP dependencies exist between hc-patients-service and hc-notifications-service, in both directions? If hc-patients-service started calling hc-notifications-service, would that create a dependency cycle?
+> Using only the Postman Context Graph: In the healthcare-context-graph-demo repo, which HTTP dependencies exist between hc-patients-service and hc-notifications-service, in both directions? If hc-patients-service started calling hc-notifications-service, would that create a dependency cycle?
 
-Expect (about 25 s): Notifications already calls Patients, so this makes a two-way dependency. The graph recommends an event instead.
+Expect (about 20 s): Notifications already calls Patients (`/preview` to `/summary`), so this makes a two-way dependency. The graph recommends an event instead. It may add that there are no cycles today, so this would be the first.
+
+Watch for: "could recurse indefinitely". Not in this design: the confirmations route never calls Patients back.
 
 Say: "We chose a direct call to get an immediate result. An event is the looser option. The point is you decide that before the code exists."
 
