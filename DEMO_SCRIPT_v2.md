@@ -11,12 +11,12 @@ Extends `DEMO_SCRIPT.md`. All data is fictional.
 | 1 | Find what a change breaks | Built. Rehearsed 2026-12-26. Run notes are in the appendix |
 | 2 | Fix the silent break and test it | Built on `act2/ehr-accepts-both-patient-shapes`. Rehearsed 2026-12-26 (4 fail, then 5 pass, clean reset). No CI run |
 | 3 | Confirm contact updates, survive an outage (video #5) | Built on `act3/contact-change-confirmation`. Rehearsed 2026-12-26 (3.1 to 3.3). Collection `hc-contact-confirmation` is in the workspace. No CI run |
-| 4 | Second agent extends invoice review (video #6) | **Planned.** Not built. Run order and results unverified |
+| 4 | Second agent extends invoice review (video #6) | Built on `act4/invoice-review`. Simulation runs checked 2026-12-26, not yet presented. Items are in the workspace. No CI run |
 
 Core meeting: Acts 1 and 2. Follow-ons: Acts 3 and 4.
-**Don't merge the Act 2 or Act 3 branches into `main`.** `main` is the "before" state; with the fix merged, PR #1 no longer breaks EHR.
+**Don't merge the Act 2, 3 or 4 branches into `main`.** `main` is the "before" state; with the fix merged, PR #1 no longer breaks EHR.
 
-Act 2 and Act 3 results were observed locally. Every "Expect" line in Act 4 is the design target, not an observed result.
+Act 2, 3 and 4 results were observed locally.
 
 ## Audience
 
@@ -33,6 +33,7 @@ Ask first:
 
 ## Before you start
 
+- [ ] Open this script on GitHub or from a copy. Switching branches in Acts 3 and 4 changes or removes the file.
 - [ ] Context Graph ingest shows `COMPLETED` for the repo and workspace sources.
 - [ ] Run the Act 1 prompts once. They are phrasing-sensitive.
 - [ ] Check out `main` (`git switch main`). On the Act 2 branch, `consumer.js` already has the fix.
@@ -222,27 +223,68 @@ Run this on a new branch from `main`. It has not been rehearsed as a single prom
 
 > Add a confirmation when a patient's contact details change in hc-patients-service. Use the Context Graph to check hc-notifications-service and existing dependencies, tell me about any dependency cycle before writing code, then build against a local simulation and save the tests to the workspace in a new collection.
 
-## Act 4: hand off between agents (planned, video #6)
+## Act 4: hand off between agents (video #6)
 
-Prerequisite, done: error handling around Kafka publishing in `hc-billing-service`. It is on the Act 2 branch, not on `main`, so start the Act 4 branch from `act2/ehr-accepts-both-patient-shapes`.
+**Live: show the built branch.** Don't build it in the meeting. Ports 3006 and 4010 must be free.
 
-Agent A prompt:
+### 4.1 What the first agent left
+In the Postman workspace, open:
+- spec `hc-billing-service invoice review` (the contract)
+- collection `hc-invoice-review` (tests; the description holds the results and open issues)
+- simulation `invoice-review` (stand-ins for Patients and Appointments)
+
+Show the two prompts:
+
+Agent A:
 > Add GET /api/v2/invoices/{invoice_id}/review to hc-billing-service, returning the invoice with patient and appointment details. Use the Context Graph for dependencies, build against a local simulation, and save the contract, tests and results to the workspace.
 
-Expect: review of `inv-5001` shows patient and appointment details.
-
-Open the workspace. Show what was saved. Start a **new** session.
-
-Agent B prompt:
+Agent B, a new session:
 > Add approve and deny actions to invoice review in hc-billing-service and notify the patient. Use what is in the workspace: contract, collection, simulation and results. Extend them and save back.
 
-Design target:
-- `POST /api/v2/invoices/{invoice_id}/approve` and `/deny`; status `issued`, `approved`, `denied`.
-- Second decision on the same invoice returns 409 `already_reviewed`.
-- Publishes `invoice.approved` or `invoice.denied`; `hc-notifications-service` subscribes.
-- `docs/ARCHITECTURE.md` and both OpenAPI specs updated.
-
 Say: "The second agent started from tested work, not from a blank page."
+
+The workspace shows the finished state, with both agents' work. Agent B was run as a fresh agent with only its prompt.
+
+What it built:
+- `POST /api/v2/invoices/{invoice_id}/approve` and `/deny`. Deny requires a `reason`.
+- A second decision returns 409 `already_reviewed`.
+- `invoice.approved` and `invoice.denied`, consumed by `hc-notifications-service`.
+- If the event can't be published, the decision is kept and the response carries `notification_warning`.
+
+### 4.2 Run it
+Tab 2:
+
+```sh
+git switch act4/invoice-review
+bash scripts/run-invoice-review-simulation.sh
+```
+
+Expect: 23 assertions, 0 failed, then `8 200`.
+
+```sh
+bash scripts/run-invoice-review-simulation.sh outage
+```
+
+Expect: 14 assertions, 0 failed, then `1 500`. Review returns 502. Approve and deny still work because they call no other service.
+
+Also say: "These checks ran against stand-ins. They show behavior, not proof that the real integration works."
+
+Then reset:
+
+```sh
+git switch main
+```
+
+**If asked**
+- "Who can approve?" Anyone who can reach billing. There is no authentication.
+- "What if Patients hangs?" Review has no timeout and waits.
+- "What if Kafka is down?" The patient is not notified, and the event is not redelivered.
+- "Is notification delivery tested?" In process only, with no real broker.
+
+### Recording video #6 (building it live)
+- Remove the saved spec, collection, simulation and mocks from the workspace first, or Agent A will find the feature already built. Copies are on `act4/invoice-review`.
+- Start a new branch from `act2/ehr-accepts-both-patient-shapes`, which has the billing error handling.
+- Run the Agent A prompt, then the Agent B prompt in a new session. Agent A has not been run as a single prompt.
 
 ## Close (2 min)
 
