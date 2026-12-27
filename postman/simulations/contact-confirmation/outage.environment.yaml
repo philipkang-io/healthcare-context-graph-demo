@@ -1,0 +1,5 @@
+name: outage
+values:
+  - key: outage
+    value: "true"
+    enabled: true

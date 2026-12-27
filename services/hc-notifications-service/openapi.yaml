@@ -60,6 +60,46 @@ paths:
               example:
                 error: missing_patient_id
                 message: Query parameter patient_id is required
+  /api/v2/notifications/confirmations:
+    post:
+      summary: Confirm a contact change to a patient
+      operationId: createConfirmation
+      description: The caller passes channel and phone, so no patient lookup is made.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patient_id, channel, phone]
+              additionalProperties: false
+              properties:
+                patient_id:
+                  type: string
+                  example: pat-1001
+                channel:
+                  type: string
+                  enum: [sms, voice, portal]
+                  example: voice
+                phone:
+                  type: string
+                  example: 555-0177
+      responses:
+        '201':
+          description: Confirmation recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: validation_error
+                message: phone must be a non-empty string
   /api/v2/notifications/preview:
     post:
       summary: Preview a notification for a patient
@@ -130,7 +170,7 @@ components:
   schemas:
     Notification:
       type: object
-      required: [notification_id, patient_id, channel, subject, topic]
+      required: [notification_id, patient_id, channel, subject]
       properties:
         notification_id:
           type: string

@@ -1,5 +1,6 @@
 const { createApp } = require('./app');
 const { createKafkaProducer } = require('./kafka');
+const { createNotificationsClient } = require('./clients/notificationsClient');
 
 const PORT = Number(process.env.PORT || 3001);
 const KAFKA_ENABLED = (process.env.KAFKA_ENABLED || 'true') !== 'false';
@@ -9,7 +10,7 @@ async function main() {
   if (KAFKA_ENABLED && publisher.connect) {
     await publisher.connect();
   }
-  const app = createApp({ publisher });
+  const app = createApp({ publisher, notificationsClient: createNotificationsClient() });
   app.listen(PORT, () => {
     console.log(`hc-patients-service listening on port ${PORT} (kafka ${KAFKA_ENABLED ? 'enabled' : 'disabled'})`);
   });

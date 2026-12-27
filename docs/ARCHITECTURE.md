@@ -42,7 +42,7 @@ collide with unrelated sources.
 
 | Service | Port | Env URL var consumed |
 |---|---|---|
-| hc-patients-service | 3001 | – |
+| hc-patients-service | 3001 | NOTIFICATIONS_SERVICE_URL |
 | hc-appointments-service | 3002 | PATIENTS_SERVICE_URL |
 | hc-ehr-service | 3003 | PATIENTS_SERVICE_URL |
 | hc-lab-orders-service | 3004 | PATIENTS_SERVICE_URL, EHR_SERVICE_URL |
@@ -76,6 +76,12 @@ Seed: pat-1001 Ada Example, pat-1002 Ben Sample, pat-1003 Cleo Demo (inactive).
 
 Publishes: `patient.created`, `patient.updated`, `audit.event`. Consumes: nothing.
 
+Calls notifications: `POST /api/v2/notifications/confirmations`, only when a `PATCH` changes `contact`.
+- Timeout 2 s. Up to 3 retries (200/400/800 ms) on 500, 429 and network errors; no retry on other statuses.
+- If it still fails, the update is kept and the response is 200 with `confirmation_warning`. Repeating the request sends only the confirmation.
+- A `PATCH` that changes nothing publishes nothing and, unless a confirmation is pending, sends nothing.
+- A timeout does not prove the confirmation was not recorded, so a retry can send it twice.
+
 ### hc-appointments-service (calls patients: `GET /api/v2/patients/:patient_id`)
 - `POST /api/v2/appointments` body `{patient_id, start_time, reason}` -> verifies patient (404 `patient_not_found`; inactive patient -> 409 `patient_inactive`) -> 201 `{appointment_id, patient_id, start_time, reason, status:"booked"}`. Publishes `appointment.booked` + `audit.event`.
 - `GET /api/v2/appointments/:appointment_id` -> 200 / 404 `appointment_not_found`.
@@ -102,6 +108,7 @@ Consumes: `patient.created`, `patient.updated` (maintain a local demographics ca
 
 ### hc-notifications-service (calls patients `GET /api/v2/patients/:patient_id/summary`)
 - `GET /api/v2/notifications?patient_id=` -> 200 `{"notifications":[{notification_id,patient_id,channel,subject,topic}]}`; 400 `missing_patient_id`.
+- `POST /api/v2/notifications/confirmations` body `{patient_id, channel, phone}` -> 201 notification (no `topic`); 400 `validation_error`. Makes no patient lookup.
 - `POST /api/v2/notifications/preview` body `{patient_id, subject}` -> looks up summary -> 200 `{channel, to_phone, subject}` (404 `patient_not_found`). (HTTP path for the collection to exercise the patients call.)
 Consumes: `appointment.booked`, `lab.result.available`, `invoice.issued`, `prescription.issued` (each handler looks up patient summary, stores a notification). Publishes: nothing.
 
@@ -127,11 +134,13 @@ Consumes: `patient.created`, `patient.updated`, `audit.event`. Publishes: nothin
 - Hop 1 callers of `GET /api/v2/patients/:patient_id`: appointments, lab-orders, pharmacy.
 - Hop 1 callers of `GET /api/v2/patients/:patient_id/summary`: ehr, billing, notifications.
 - Hop 2: lab-orders & pharmacy -> ehr -> patients; billing -> appointments -> patients.
+- **Two-way dependency:** patients -> notifications (confirmations) and notifications -> patients (summary). Neither request path calls back into its caller, so there is no request loop.
 
 ## Postman assets
 
 - `postman/collections/<service>/` — one v3 collection per service (all 8), requests for every route above, `pm.test` assertions for happy path and error cases (404/400/409). Collection-level variable `baseUrl` from environment var per service.
 - `postman/environments/local.environment.yaml` — localhost URLs for ports above (no secrets).
+- `postman/collections/hc-contact-confirmation/` — contact-change confirmation. `postman/mocks/hc-notifications-confirmations/` and `postman/simulations/contact-confirmation/` run it without the real notifications service: `bash scripts/run-contact-simulation.sh [outage]`.
 - OpenAPI specs: `services/<name>/openapi.yaml` (OpenAPI 3.0.3, `servers` uses default service URL, every route + error responses, schemas matching this doc).
 - Workspace `Healthcare Context Graph Demo`, id in `.postman/resources.yaml`. Only the orchestrator pushes to the cloud workspace.
 

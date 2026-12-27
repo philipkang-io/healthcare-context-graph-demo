@@ -125,7 +125,10 @@ paths:
       tags: [patients]
       description: >-
         Partial update of first_name, last_name, contact, status.
-        Publishes `patient.updated` and `audit.event`.
+        Publishes `patient.updated` and `audit.event`; a request that changes nothing publishes nothing.
+        A contact change also sends a confirmation through hc-notifications-service (retried on
+        500, 429 and network errors). If it cannot be sent, the update is kept and the response
+        carries confirmation_warning; repeating the request sends only the confirmation.
       parameters:
         - $ref: '#/components/parameters/PatientId'
       requestBody:
@@ -140,7 +143,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Patient'
+                allOf:
+                  - $ref: '#/components/schemas/Patient'
+                  - type: object
+                    properties:
+                      confirmation_warning:
+                        type: string
+                        description: Present when the contact change was saved but not confirmed.
         '400':
           description: >-
             Unknown/immutable field in the patch body (invalid_field, checked first),

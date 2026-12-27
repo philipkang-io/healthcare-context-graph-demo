@@ -1,0 +1,10 @@
+$kind: collection
+name: hc-contact-confirmation
+description: >-
+  Contact-change confirmation on hc-patients-service (docs/ARCHITECTURE.md).
+  Default run: real services, confirmation delivered. Outage run: pass
+  --env-var expectOutage=true. Against the simulation pass --env-var simulated=true.
+variables:
+  - key: baseUrl
+    value: '{{patientsBaseUrl}}'
+    description: Base URL of hc-patients-service; resolved from the environment.

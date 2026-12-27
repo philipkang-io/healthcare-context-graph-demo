@@ -74,13 +74,16 @@ function sanitizeContact(contact) {
   return { phone: contact.phone, preferred_channel: contact.preferred_channel };
 }
 
-function createApp({ publisher } = {}) {
+function createApp({ publisher, notificationsClient } = {}) {
   const app = express();
   app.use(express.json({ limit: '32kb' }));
 
   const patients = seedPatients();
   let sequence = 1004;
   const publish = publisher || { publish: async () => {} };
+  const notifications = notificationsClient || { sendConfirmation: async () => {} };
+  // Patients whose latest contact change has not been confirmed yet.
+  const pendingConfirmations = new Set();
 
   const publishAudit = (action, resourceId) => publish.publish('audit.event', resourceId, {
     actor: SERVICE_NAME,
@@ -184,13 +187,39 @@ function createApp({ publisher } = {}) {
         return validationError(res, 'contact must be an object with string phone and preferred_channel in sms|voice|portal');
       }
     }
-    for (const key of Object.keys(body)) {
-      patient[key] = key === 'contact' ? sanitizedContact : body[key];
+    const contactChanged = sanitizedContact !== undefined
+      && (sanitizedContact.phone !== patient.contact.phone
+        || sanitizedContact.preferred_channel !== patient.contact.preferred_channel);
+    const changed = Object.keys(body).some((key) =>
+      (key === 'contact' ? contactChanged : body[key] !== patient[key]));
+    // A repeat that changes nothing publishes nothing.
+    if (changed) {
+      for (const key of Object.keys(body)) {
+        patient[key] = key === 'contact' ? sanitizedContact : body[key];
+      }
+      patient.updated_at = new Date().toISOString();
+      if (contactChanged) pendingConfirmations.add(patient.patient_id);
+      await publish.publish('patient.updated', patient.patient_id, patient);
+      await publishAudit('patient.updated', patient.patient_id);
     }
-    patient.updated_at = new Date().toISOString();
-    await publish.publish('patient.updated', patient.patient_id, patient);
-    await publishAudit('patient.updated', patient.patient_id);
-    return res.status(200).json(patient);
+    if (body.contact === undefined || !pendingConfirmations.has(patient.patient_id)) {
+      return res.status(200).json(patient);
+    }
+    try {
+      await notifications.sendConfirmation({
+        patient_id: patient.patient_id,
+        channel: patient.contact.preferred_channel,
+        phone: patient.contact.phone,
+      });
+      pendingConfirmations.delete(patient.patient_id);
+      return res.status(200).json(patient);
+    } catch (err) {
+      console.error(`[${SERVICE_NAME}] confirmation failed for ${patient.patient_id}: ${err.message}`);
+      return res.status(200).json({
+        ...patient,
+        confirmation_warning: 'contact updated, but the confirmation was not sent; repeat the request to retry',
+      });
+    }
   });
 
   app.get('/api/v2/patients/:patient_id/summary', (req, res) => {

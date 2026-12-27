@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'confirmation recorded once'
+method: GET
+url: '{{notificationsBaseUrl}}/api/v2/notifications?patient_id={{confirmationPatientId}}'
+order: 3000
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Needs the real notifications service.
+      if (String(pm.variables.get('simulated')) === 'true') pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('one contact confirmation for the two requests', () => {
+        const confirmations = pm.response.json().notifications
+          .filter((n) => n.subject === 'Your contact details were updated');
+        pm.expect(confirmations).to.have.length(1);
+      });

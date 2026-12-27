@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'create a patient for this run'
+method: POST
+url: '{{baseUrl}}/api/v2/patients'
+order: 500
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "first_name": "Dana",
+      "last_name": "Confirm",
+      "date_of_birth": "1990-01-01",
+      "contact": { "phone": "555-0170", "preferred_channel": "sms" }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      // Own patient, so the seed patients other collections assert on stay untouched.
+      pm.environment.set('confirmationPatientId', pm.response.json().patient_id);

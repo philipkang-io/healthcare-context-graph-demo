@@ -26,6 +26,7 @@ function createApp(deps = {}) {
 
   const patientsClient = deps.patientsClient || createPatientsClient();
   const notifications = deps.store || new Map();
+  const counters = deps.counters || { notification: 0 };
 
   function isUpstreamNotFound(err) {
     return err && err.response && err.response.status === 404;
@@ -42,6 +43,31 @@ function createApp(deps = {}) {
     }
     const matches = [...notifications.values()].filter((notification) => notification.patient_id === patientId);
     return res.status(200).json({ notifications: matches });
+  });
+
+  // The caller passes channel and phone, so this route never calls
+  // hc-patients-service back (patients calls it during a contact update).
+  app.post('/api/v2/notifications/confirmations', (req, res) => {
+    const { patient_id: patientId, channel, phone } = req.body || {};
+    if (!isValidId(patientId)) {
+      return validationError(res, 'patient_id must be a string matching ^[A-Za-z0-9_-]+$');
+    }
+    if (!['sms', 'voice', 'portal'].includes(channel)) {
+      return validationError(res, 'channel must be one of sms|voice|portal');
+    }
+    if (!isNonEmptyString(phone)) {
+      return validationError(res, 'phone must be a non-empty string');
+    }
+    counters.notification += 1;
+    const notification = {
+      notification_id: `ntf-${counters.notification}`,
+      patient_id: patientId,
+      channel,
+      subject: 'Your contact details were updated',
+      to_phone: phone,
+    };
+    notifications.set(notification.notification_id, notification);
+    return res.status(201).json(notification);
   });
 
   app.post('/api/v2/notifications/preview', async (req, res) => {

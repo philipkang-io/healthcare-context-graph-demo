@@ -1,0 +1,12 @@
+version: 1
+id: 481bd078-44ed-4664-98b5-cef3e4743fa3
+name: hc-notifications-confirmations
+slug: hc-notifications-confirmations
+protocol: http
+port: 4507
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true
+origin: http://hc-notifications-service:3007
+interceptRequests: true

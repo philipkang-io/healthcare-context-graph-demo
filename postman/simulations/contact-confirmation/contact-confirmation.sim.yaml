@@ -1,0 +1,13 @@
+id: 01a2b572-4948-7278-8f89-cec248e187bf
+simulation: contact-confirmation
+routing: path
+context: ./contact-confirmation.context.yaml
+mocks:
+  - id: 481bd078-44ed-4664-98b5-cef3e4743fa3
+    name: hc-notifications-confirmations
+    routeKey: hc-notifications-confirmations
+    origin:
+      - hc-notifications-service
+    path: postman/mocks/hc-notifications-confirmations
+    scenarios:
+      - path: postman/mocks/hc-notifications-confirmations/default.js

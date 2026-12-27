@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'change contact'
+method: PATCH
+url: '{{baseUrl}}/api/v2/patients/{{confirmationPatientId}}'
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "contact": { "phone": "555-0177", "preferred_channel": "voice" }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const outage = String(pm.variables.get('expectOutage')) === 'true';
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('contact is updated', () => {
+        pm.expect(pm.response.json().contact).to.eql({ phone: '555-0177', preferred_channel: 'voice' });
+      });
+      pm.test(outage ? 'carries confirmation_warning' : 'has no confirmation_warning', () => {
+        const body = pm.response.json();
+        if (outage) pm.expect(body.confirmation_warning).to.be.a('string');
+        else pm.expect(body).to.not.have.property('confirmation_warning');
+      });
