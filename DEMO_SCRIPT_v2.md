@@ -40,6 +40,7 @@ Ask first:
 - [ ] `npm ci && npm test && bash scripts/sync-specs.sh && bash scripts/run-collections.sh`
 - [ ] Ports 3001-3008 are free.
 - [ ] Start services with `scripts/start-all.sh` (sets `KAFKA_ENABLED=false`). Without it and with no broker, publishing routes can fail.
+- [ ] Before Acts 3 and 4, stop them with `scripts/stop-all.sh`. Those runs need ports 3001 and 3006 free.
 - [ ] `POSTMAN_API_KEY` repo secret is set if you want the PR impact comment.
 - [ ] Don't re-ingest the graph between rehearsal and the meeting.
 
@@ -301,8 +302,17 @@ Don't quote time or cost savings unless the customer gives you their numbers.
 
 ## Reset between runs
 
-- Restart services; data is in memory.
-- Never merge demo work into `main`. Act 2 uses the reset commands above; build Acts 3 and 4 on their own branches.
+From the repo root, on any branch:
+
+```sh
+git show main:scripts/reset-demo.sh | bash
+```
+
+Expect: `READY.` It stops leftover demo processes, undoes the Act 2 changes, returns to `main`, and checks the branches and PR #1. It stops with `NOT READY` if you have other uncommitted work. It doesn't change the workspace or GitHub.
+
+- Then start a new Claude Code session in Tab 1.
+- Services are left stopped. Data is in memory, so each start is fresh.
+- Never merge demo work into `main`. Build Acts 3 and 4 on their own branches.
 - Keep new requests in new collections so Act 1 assets stay unchanged.
 
 ## Appendix: run notes
