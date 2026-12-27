@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: hc-patients-service
-  version: 1.0.0
-  description: "Patient registry: demographics, contact preferences and patient search. Publishes patient.created, patient.updated and audit.event."
+  version: 2.0.0
+  description: "Patient registry: demographics, contact methods and patient search. Publishes patient.created, patient.updated and audit.event. Breaking change in 2.0.0: the Patient object (GET/POST/PATCH /api/v2/patients responses, /search results and the patient.created/patient.updated event data) renames patient_id to id and replaces contact with contact_methods; request bodies, path parameters and the /summary shape are unchanged."
 servers:
   - url: http://hc-patients-service:3001
     description: Default service URL (docker/k8s-style DNS name)
@@ -42,7 +42,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Patient'
         '400':
-          description: Missing/invalid fields (validation_error), malformed JSON body (invalid_json) or invalid contact
+          description: Missing/invalid fields (validation_error), malformed JSON body (invalid_json) or invalid contact_methods
           content:
             application/json:
               schema:
@@ -124,7 +124,7 @@ paths:
       operationId: updatePatient
       tags: [patients]
       description: >-
-        Partial update of first_name, last_name, contact, status.
+        Partial update of first_name, last_name, contact_methods, status.
         Publishes `patient.updated` and `audit.event`.
       parameters:
         - $ref: '#/components/parameters/PatientId'
@@ -224,22 +224,25 @@ components:
         service:
           type: string
           example: hc-patients-service
-    Contact:
+    ContactMethod:
       type: object
-      required: [phone, preferred_channel]
+      required: [type, value, preferred]
       additionalProperties: false
       properties:
-        phone:
+        type:
+          type: string
+          enum: [phone, sms, portal]
+        value:
           type: string
           example: '555-0101'
-        preferred_channel:
-          type: string
-          enum: [sms, voice, portal]
+        preferred:
+          type: boolean
+          example: true
     Patient:
       type: object
-      required: [patient_id, first_name, last_name, date_of_birth, status, created_at, updated_at]
+      required: [id, first_name, last_name, date_of_birth, status, created_at, updated_at]
       properties:
-        patient_id:
+        id:
           type: string
           example: pat-1001
         first_name:
@@ -255,8 +258,17 @@ components:
         status:
           type: string
           enum: [active, inactive]
-        contact:
-          $ref: '#/components/schemas/Contact'
+        contact_methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactMethod'
+          example:
+            - type: phone
+              value: '555-0101'
+              preferred: false
+            - type: sms
+              value: '555-0101'
+              preferred: true
         created_at:
           type: string
           format: date-time
@@ -275,11 +287,14 @@ components:
         date_of_birth:
           type: string
           format: date
-        contact:
-          $ref: '#/components/schemas/Contact'
+        contact_methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactMethod'
+          description: 'When omitted, defaults to [{type: portal, value: portal, preferred: true}].'
     PatientPatchRequest:
       type: object
-      description: Only first_name, last_name, contact and status may be patched.
+      description: Only first_name, last_name, contact_methods and status may be patched.
       additionalProperties: false
       properties:
         first_name:
@@ -289,8 +304,10 @@ components:
         status:
           type: string
           enum: [active, inactive]
-        contact:
-          $ref: '#/components/schemas/Contact'
+        contact_methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactMethod'
     PatientSearchResults:
       type: object
       required: [results, total]

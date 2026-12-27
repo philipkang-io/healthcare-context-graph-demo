@@ -15,7 +15,13 @@ scripts:
         pm.expect(body).to.be.an('object');
         pm.expect(body.results).to.be.an('array');
         pm.expect(body.total).to.be.a('number');
-        const hit = body.results.find((r) => r.patient_id === 'pat-1001');
+        const hit = body.results.find((r) => r.id === 'pat-1001');
         pm.expect(hit, 'seed patient pat-1001 in results').to.exist;
+        pm.expect(hit).not.to.have.property('patient_id');
+        pm.expect(hit).not.to.have.property('contact');
+        pm.expect(hit.contact_methods).to.eql([
+          { type: 'phone', value: '555-0101', preferred: false },
+          { type: 'sms', value: '555-0101', preferred: true },
+        ]);
         pm.expect(hit.last_name).to.eql('Example');
       });

@@ -13,7 +13,7 @@ body:
       "first_name": "Dana",
       "last_name": "Testerson",
       "date_of_birth": "1990-02-02",
-      "contact": { "phone": "555-0142", "preferred_channel": "portal" }
+      "contact_methods": [{ "type": "phone", "value": "555-0142", "preferred": false }, { "type": "portal", "value": "portal", "preferred": true }]
     }
 scripts:
   - type: afterResponse
@@ -21,13 +21,17 @@ scripts:
       pm.test('status is 201', () => pm.response.to.have.status(201));
       pm.test('created patient shape matches contract', () => {
         const body = pm.response.json();
-        pm.expect(body.patient_id).to.be.a('string');
+        pm.expect(body.id).to.be.a('string');
         pm.expect(body.first_name).to.eql('Dana');
         pm.expect(body.last_name).to.eql('Testerson');
         pm.expect(body.date_of_birth).to.eql('1990-02-02');
         pm.expect(body.status).to.eql('active');
-        pm.expect(body.contact.phone).to.eql('555-0142');
-        pm.expect(body.contact.preferred_channel).to.eql('portal');
+        pm.expect(body).not.to.have.property('patient_id');
+        pm.expect(body).not.to.have.property('contact');
+        pm.expect(body.contact_methods).to.eql([
+          { type: 'phone', value: '555-0142', preferred: false },
+          { type: 'portal', value: 'portal', preferred: true },
+        ]);
         pm.expect(body.created_at).to.be.a('string');
         pm.expect(body.updated_at).to.be.a('string');
       });

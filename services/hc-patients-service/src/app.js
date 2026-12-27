@@ -2,42 +2,46 @@ const express = require('express');
 
 const SERVICE_NAME = 'hc-patients-service';
 
-const ALLOWED_PATCH_FIELDS = new Set(['first_name', 'last_name', 'contact', 'status']);
+const ALLOWED_PATCH_FIELDS = new Set(['first_name', 'last_name', 'contact_methods', 'status']);
 const PATIENT_STATUSES = new Set(['active', 'inactive']);
-const PREFERRED_CHANNELS = new Set(['sms', 'voice', 'portal']);
-const DEFAULT_CONTACT = Object.freeze({ phone: '555-0100', preferred_channel: 'portal' });
+const CONTACT_METHOD_TYPES = new Set(['phone', 'sms', 'portal']);
+const DEFAULT_CONTACT_METHODS = Object.freeze([Object.freeze({ type: 'portal', value: 'portal', preferred: true })]);
+const DEFAULT_PHONE = '555-0100';
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 const DATE_OF_BIRTH_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function seedPatients() {
   return new Map([
     ['pat-1001', {
-      patient_id: 'pat-1001',
+      id: 'pat-1001',
       first_name: 'Ada',
       last_name: 'Example',
       date_of_birth: '1980-01-01',
       status: 'active',
-      contact: { phone: '555-0101', preferred_channel: 'sms' },
+      contact_methods: [
+        { type: 'phone', value: '555-0101', preferred: false },
+        { type: 'sms', value: '555-0101', preferred: true },
+      ],
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
     }],
     ['pat-1002', {
-      patient_id: 'pat-1002',
+      id: 'pat-1002',
       first_name: 'Ben',
       last_name: 'Sample',
       date_of_birth: '1985-06-15',
       status: 'active',
-      contact: { phone: '555-0102', preferred_channel: 'voice' },
+      contact_methods: [{ type: 'phone', value: '555-0102', preferred: true }],
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
     }],
     ['pat-1003', {
-      patient_id: 'pat-1003',
+      id: 'pat-1003',
       first_name: 'Cleo',
       last_name: 'Demo',
       date_of_birth: '1992-11-30',
       status: 'inactive',
-      contact: { phone: '555-0103', preferred_channel: 'portal' },
+      contact_methods: [{ type: 'portal', value: 'portal', preferred: true }],
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
     }],
@@ -60,18 +64,40 @@ function validationError(res, message) {
   return res.status(400).json({ error: 'validation_error', message });
 }
 
-// Copies only phone and preferred_channel into a fresh plain object; when the
-// contact is omitted entirely the defaults keep contact/summary never null.
-function sanitizeContact(contact) {
-  if (contact === undefined) {
-    return { ...DEFAULT_CONTACT };
+// Copies only type/value/preferred into fresh plain objects; when the
+// contact_methods array is omitted entirely the default keeps summary.phone
+// and summary.preferred_channel never null.
+function sanitizeContactMethods(contactMethods) {
+  if (contactMethods === undefined) {
+    return DEFAULT_CONTACT_METHODS.map((method) => ({ ...method }));
   }
-  if (typeof contact !== 'object' || contact === null || Array.isArray(contact)
-      || !isNonEmptyString(contact.phone)
-      || !PREFERRED_CHANNELS.has(contact.preferred_channel)) {
+  if (!Array.isArray(contactMethods) || contactMethods.length === 0) {
     return null;
   }
-  return { phone: contact.phone, preferred_channel: contact.preferred_channel };
+  const sanitized = [];
+  for (const method of contactMethods) {
+    if (!isPlainObject(method)
+        || !CONTACT_METHOD_TYPES.has(method.type)
+        || !isNonEmptyString(method.value)
+        || typeof method.preferred !== 'boolean') {
+      return null;
+    }
+    sanitized.push({ type: method.type, value: method.value, preferred: method.preferred });
+  }
+  return sanitized;
+}
+
+// The /summary response keeps its legacy shape: preferred_channel is the type
+// of the preferred method (a preferred phone means voice) and phone is the
+// value of the first phone/sms method, falling back to the default phone.
+function deriveSummaryContact(patient) {
+  const methods = Array.isArray(patient.contact_methods) ? patient.contact_methods : [];
+  const preferred = methods.find((method) => method.preferred === true);
+  const phoneMethod = methods.find((method) => method.type === 'phone' || method.type === 'sms');
+  return {
+    preferred_channel: preferred ? (preferred.type === 'phone' ? 'voice' : preferred.type) : 'portal',
+    phone: phoneMethod ? phoneMethod.value : DEFAULT_PHONE,
+  };
 }
 
 function createApp({ publisher } = {}) {
@@ -97,31 +123,31 @@ function createApp({ publisher } = {}) {
     if (!isPlainObject(req.body)) {
       return validationError(res, 'request body must be a JSON object');
     }
-    const { first_name, last_name, date_of_birth, contact } = req.body;
+    const { first_name, last_name, date_of_birth, contact_methods } = req.body;
     if (!isNonEmptyString(first_name) || !isNonEmptyString(last_name)) {
       return validationError(res, 'first_name and last_name are required non-empty strings');
     }
     if (!isNonEmptyString(date_of_birth) || !DATE_OF_BIRTH_PATTERN.test(date_of_birth)) {
       return validationError(res, 'date_of_birth is required in YYYY-MM-DD format');
     }
-    const sanitizedContact = sanitizeContact(contact);
-    if (sanitizedContact === null) {
-      return validationError(res, 'contact must be an object with string phone and preferred_channel in sms|voice|portal');
+    const sanitizedContactMethods = sanitizeContactMethods(contact_methods);
+    if (sanitizedContactMethods === null) {
+      return validationError(res, "contact_methods must be an array of {type: 'phone'|'sms'|'portal', value: string, preferred: boolean}");
     }
     const now = new Date().toISOString();
     const patient = {
-      patient_id: `pat-${sequence++}`,
+      id: `pat-${sequence++}`,
       first_name,
       last_name,
       date_of_birth,
       status: 'active',
-      contact: sanitizedContact,
+      contact_methods: sanitizedContactMethods,
       created_at: now,
       updated_at: now,
     };
-    patients.set(patient.patient_id, patient);
-    await publish.publish('patient.created', patient.patient_id, patient);
-    await publishAudit('patient.created', patient.patient_id);
+    patients.set(patient.id, patient);
+    await publish.publish('patient.created', patient.id, patient);
+    await publishAudit('patient.created', patient.id);
     return res.status(201).json(patient);
   });
 
@@ -177,19 +203,19 @@ function createApp({ publisher } = {}) {
     if (body.status !== undefined && !PATIENT_STATUSES.has(body.status)) {
       return validationError(res, 'status must be one of active|inactive');
     }
-    let sanitizedContact;
-    if (body.contact !== undefined) {
-      sanitizedContact = sanitizeContact(body.contact);
-      if (sanitizedContact === null) {
-        return validationError(res, 'contact must be an object with string phone and preferred_channel in sms|voice|portal');
+    let sanitizedContactMethods;
+    if (body.contact_methods !== undefined) {
+      sanitizedContactMethods = sanitizeContactMethods(body.contact_methods);
+      if (sanitizedContactMethods === null) {
+        return validationError(res, "contact_methods must be an array of {type: 'phone'|'sms'|'portal', value: string, preferred: boolean}");
       }
     }
     for (const key of Object.keys(body)) {
-      patient[key] = key === 'contact' ? sanitizedContact : body[key];
+      patient[key] = key === 'contact_methods' ? sanitizedContactMethods : body[key];
     }
     patient.updated_at = new Date().toISOString();
-    await publish.publish('patient.updated', patient.patient_id, patient);
-    await publishAudit('patient.updated', patient.patient_id);
+    await publish.publish('patient.updated', patient.id, patient);
+    await publishAudit('patient.updated', patient.id);
     return res.status(200).json(patient);
   });
 
@@ -201,9 +227,9 @@ function createApp({ publisher } = {}) {
     if (!patient) {
       return res.status(404).json({ error: 'patient_not_found', message: `patient ${req.params.patient_id} not found` });
     }
-    const contact = sanitizeContact(patient.contact) || { ...DEFAULT_CONTACT };
+    const contact = deriveSummaryContact(patient);
     return res.status(200).json({
-      patient_id: patient.patient_id,
+      patient_id: patient.id,
       display_name: `${patient.first_name} ${patient.last_name}`,
       status: patient.status,
       preferred_channel: contact.preferred_channel,

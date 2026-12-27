@@ -12,12 +12,15 @@ scripts:
       pm.test('status is 200', () => pm.response.to.have.status(200));
       pm.test('body is seed patient pat-1001', () => {
         const body = pm.response.json();
-        pm.expect(body.patient_id).to.eql('pat-1001');
+        pm.expect(body.id).to.eql('pat-1001');
         pm.expect(body.first_name).to.eql('Ada');
         pm.expect(body.last_name).to.eql('Example');
         pm.expect(body.date_of_birth).to.eql('1980-01-01');
         pm.expect(body.status).to.eql('active');
-        pm.expect(body.contact).to.be.an('object');
-        pm.expect(body.contact.phone).to.eql('555-0101');
-        pm.expect(['sms', 'voice', 'portal']).to.include(body.contact.preferred_channel);
+        pm.expect(body).not.to.have.property('patient_id');
+        pm.expect(body).not.to.have.property('contact');
+        pm.expect(body.contact_methods).to.eql([
+          { type: 'phone', value: '555-0101', preferred: false },
+          { type: 'sms', value: '555-0101', preferred: true },
+        ]);
       });
